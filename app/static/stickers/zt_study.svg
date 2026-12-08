@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <circle cx="60" cy="60" r="54" fill="#0f172a" stroke="#8b5cf6" stroke-width="4"/>
+  <!-- Graduation Cap -->
+  <polygon points="60,26 94,40 60,54 26,40" fill="#6d28d9" stroke="#8b5cf6" stroke-width="2"/>
+  <ellipse cx="60" cy="54" rx="16" ry="7" fill="#4c1d95"/>
+  <!-- Tassel -->
+  <path d="M78 47 v16" stroke="#fbbf24" stroke-width="2.5"/>
+  <circle cx="78" cy="64" r="3" fill="#fbbf24"/>
+  <!-- Open Book -->
+  <path d="M34 76 Q60 70 60 84 Q60 70 86 76 v14 Q60 82 60 92 Q60 82 34 88 Z" fill="#ede9fe" stroke="#8b5cf6" stroke-width="2"/>
+  <text x="60" y="108" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#a78bfa">STUDY TIME</text>
+</svg>

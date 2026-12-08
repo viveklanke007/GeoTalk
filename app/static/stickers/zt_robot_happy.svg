@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <circle cx="60" cy="60" r="54" fill="#0f172a" stroke="#22c55e" stroke-width="4"/>
+  <!-- Antenna -->
+  <line x1="60" y1="24" x2="60" y2="34" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="60" cy="22" r="4" fill="#22c55e"/>
+  <!-- Head -->
+  <rect x="38" y="34" width="44" height="34" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="3"/>
+  <!-- Happy curved eyes (^_^) -->
+  <path d="M44 48 Q49 42 54 48" stroke="#22c55e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M66 48 Q71 42 76 48" stroke="#22c55e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Big grin -->
+  <path d="M50 56 Q60 66 70 56 Z" fill="#22c55e"/>
+  <!-- Blush -->
+  <circle cx="43" cy="56" r="3" fill="#ef4444" opacity="0.6"/>
+  <circle cx="77" cy="56" r="3" fill="#ef4444" opacity="0.6"/>
+  <text x="60" y="108" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#4ade80">YAY!</text>
+</svg>

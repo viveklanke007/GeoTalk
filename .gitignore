@@ -1,0 +1,39 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+.pytest_cache/
+
+# User uploads and runtime files
+uploads/avatars/*
+!uploads/avatars/.gitkeep
+uploads/media/*
+!uploads/media/.gitkeep
+uploads/media/thumbnails/*
+!uploads/media/thumbnails/.gitkeep
+
+# Environment variables & secrets
+.env
+.env.local
+
+# Database scratch / local data
+*.sqlite3
+*.db
+mongo_data/
+.mongo_data/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE configuration
+.vscode/
+.idea/

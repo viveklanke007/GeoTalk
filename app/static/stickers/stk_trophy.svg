@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="g_trf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <path d="M30 20 L70 20 L65 52 C62 62, 54 66, 50 66 C46 66, 38 62, 35 52 Z" fill="url(#g_trf)"/>
+  <path d="M30 24 L20 24 C16 24, 14 30, 16 38 C18 46, 24 50, 32 48" fill="none" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M70 24 L80 24 C84 24, 86 30, 84 38 C82 46, 76 50, 68 48" fill="none" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="46" y="66" width="8" height="12" fill="#EAB308"/>
+  <rect x="34" y="78" width="32" height="10" rx="3" fill="#1E293B"/>
+</svg>

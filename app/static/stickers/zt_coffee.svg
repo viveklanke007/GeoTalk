@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <circle cx="60" cy="60" r="54" fill="#0f172a" stroke="#d97706" stroke-width="4"/>
+  <!-- Steam -->
+  <path d="M50 32 Q46 24 50 18" stroke="#fcd34d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M60 30 Q56 22 60 16" stroke="#fcd34d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M70 32 Q66 24 70 18" stroke="#fcd34d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- Cup -->
+  <path d="M40 40 h40 l-4 34 a16 16 0 0 1 -16 14 a16 16 0 0 1 -16 -14 Z" fill="#78350f" stroke="#d97706" stroke-width="3"/>
+  <!-- Handle -->
+  <path d="M80 46 h6 a8 8 0 0 1 8 8 v4 a8 8 0 0 1 -8 8 h-8" stroke="#d97706" stroke-width="3" fill="none"/>
+  <!-- Saucer -->
+  <ellipse cx="60" cy="90" rx="30" ry="4" fill="#d97706"/>
+  <text x="60" y="108" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#f59e0b">COFFEE BREAK</text>
+</svg>

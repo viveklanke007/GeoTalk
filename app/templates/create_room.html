@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}Create Discussion Room — GeoTalk{% endblock %}
+
+{% block content %}
+<div class="zt-create-container">
+    <!-- Modern Header -->
+    <div class="zt-page-header-glass">
+        <div class="zt-header-icon-pill">
+            <span>📍</span>
+        </div>
+        <h1 class="zt-page-title">Establish Discussion Room</h1>
+        <p class="zt-page-subtitle">
+            Create an ephemeral, location-bounded discussion for your campus hall, workshop, or live event.
+        </p>
+    </div>
+
+    <!-- Main Glass Form Card -->
+    <div class="card" style="padding: 32px 28px;">
+        <div id="room-alert" class="alert alert-danger" style="display: none; margin-bottom: 20px;"></div>
+
+        <form id="create-room-form">
+            <!-- Room Name -->
+            <div class="form-group">
+                <label for="name" class="zt-form-label">Room Name / Subject</label>
+                <input type="text" id="name" class="form-control" placeholder="e.g. AI Hackathon Live Discussion" required minlength="3" maxlength="120" autocomplete="off">
+                <span class="zt-form-hint">A clear topic or room title for attendees</span>
+            </div>
+
+            <!-- Category -->
+            <div class="form-group">
+                <label for="category" class="zt-form-label">Category</label>
+                <div class="zt-select-wrapper">
+                    <select id="category" class="form-control">
+                        <option value="hackathon">💻 Hackathon</option>
+                        <option value="workshop">🛠️ Workshop</option>
+                        <option value="conference">🎙️ Conference</option>
+                        <option value="seminar">🎓 Seminar</option>
+                        <option value="campus_event">🎉 Campus Event</option>
+                        <option value="general" selected>💬 General Discussion</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Description -->
+            <div class="form-group">
+                <label for="description" class="zt-form-label">Purpose / Description <span style="font-weight: normal; color: var(--gt-text-muted);">(Optional)</span></label>
+                <textarea id="description" class="form-control" rows="3" placeholder="Share context, rules, or agenda for this discussion room..." maxlength="1000"></textarea>
+            </div>
+
+            <!-- Automated Location Badge & Live Geofence Status -->
+            <div class="zt-location-card-glass" style="margin-bottom: 24px;">
+                <div class="zt-location-card-header">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="zt-radar-pulse" id="loc-radar-dot"></span>
+                        <span class="zt-location-header-title">Live Geofence Center</span>
+                    </div>
+                    <button type="button" id="locate-btn" class="zt-btn-pill-sm" onclick="fetchCurrentGPS()">
+                        🔄 Re-check GPS
+                    </button>
+                </div>
+
+                <div id="loc-status-text" style="display: flex; align-items: center; gap: 8px; font-size: 0.86rem;">
+                    <span id="loc-spinner" style="display: inline-block; width: 12px; height: 12px; border: 2px solid var(--gt-border); border-top-color: var(--gt-brand); border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
+                    <span id="loc-status-msg" style="color: var(--gt-text-primary); font-weight: 500;">Acquiring current browser location...</span>
+                </div>
+
+                <div id="loc-details-row" class="zt-loc-coords-preview" style="display: none;">
+                    <span class="zt-coord-pill" id="loc-coord-display">📍 Coords locked</span>
+                    <span class="zt-accuracy-pill" id="loc-acc-display">✓ Accurate to ~15m</span>
+                </div>
+
+                <!-- Hidden form inputs storing authoritative coordinates -->
+                <input type="hidden" id="latitude">
+                <input type="hidden" id="longitude">
+            </div>
+
+            <!-- Radius & Duration Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px;">
+                <div class="form-group">
+                    <label for="radius" class="zt-form-label">Permitted Radius</label>
+                    <div class="zt-select-wrapper">
+                        <select id="radius" class="form-control">
+                            <option value="100">100 m (Small Hall)</option>
+                            <option value="300">300 m (Building Wing)</option>
+                            <option value="600" selected>600 m (Standard Hall)</option>
+                            <option value="1000">1000 m (Campus Quad)</option>
+                            <option value="2000">2000 m (Entire Venue)</option>
+                        </select>
+                    </div>
+                    <span class="zt-form-hint">Physical room boundary</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="duration" class="zt-form-label">Active Duration</label>
+                    <div class="zt-select-wrapper">
+                        <select id="duration" class="form-control">
+                            <option value="1">1 hour</option>
+                            <option value="3">3 hours</option>
+                            <option value="6" selected>6 hours (Recommended)</option>
+                            <option value="12">12 hours</option>
+                            <option value="24">24 hours</option>
+                        </select>
+                    </div>
+                    <span class="zt-form-hint">Auto-expires after time</span>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="submit-btn" class="btn" style="width: 100%; padding: 13px 20px; font-size: 1rem; border-radius: var(--radius-md);" disabled>
+                📍 Establishing GPS Lock...
+            </button>
+        </form>
+    </div>
+</div>
+
+<style>
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let hasValidLocation = false;
+
+function fetchCurrentGPS() {
+    const locateBtn = document.getElementById('locate-btn');
+    const statusMsg = document.getElementById('loc-status-msg');
+    const spinner = document.getElementById('loc-spinner');
+    const radarDot = document.getElementById('loc-radar-dot');
+    const detailsRow = document.getElementById('loc-details-row');
+    const submitBtn = document.getElementById('submit-btn');
+
+    if (!navigator.geolocation) {
+        statusMsg.textContent = 'Geolocation is not supported by your browser.';
+        statusMsg.style.color = 'var(--gt-danger)';
+        spinner.style.display = 'none';
+        radarDot.className = 'zt-radar-pulse pulse-error';
+        return;
+    }
+
+    locateBtn.disabled = true;
+    locateBtn.textContent = 'Locating...';
+    spinner.style.display = 'inline-block';
+    statusMsg.textContent = 'Acquiring your current GPS location...';
+    statusMsg.style.color = 'var(--gt-text-primary)';
+    radarDot.className = 'zt-radar-pulse';
+
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const acc = pos.coords.accuracy || 15;
+
+            document.getElementById('latitude').value = lat;
+            document.getElementById('longitude').value = lng;
+
+            hasValidLocation = true;
+            locateBtn.disabled = false;
+            locateBtn.textContent = '🔄 Re-check GPS';
+            spinner.style.display = 'none';
+            radarDot.className = 'zt-radar-pulse pulse-active';
+
+            statusMsg.textContent = 'GPS location acquired & locked.';
+            statusMsg.style.color = 'var(--gt-success)';
+
+            document.getElementById('loc-coord-display').textContent = `📍 ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`;
+            document.getElementById('loc-acc-display').textContent = `✓ Accurate to ~${Math.round(acc)}m`;
+            detailsRow.style.display = 'flex';
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Establish Discussion Room';
+        },
+        (err) => {
+            locateBtn.disabled = false;
+            locateBtn.textContent = '🔄 Retry GPS';
+            spinner.style.display = 'none';
+            radarDot.className = 'zt-radar-pulse pulse-error';
+            hasValidLocation = false;
+
+            let errorDesc = 'Failed to acquire GPS location.';
+            if (err.code === 1) errorDesc = 'Location permission denied. Please allow location access.';
+            else if (err.code === 2) errorDesc = 'GPS location unavailable.';
+            else if (err.code === 3) errorDesc = 'Location request timed out.';
+
+            statusMsg.textContent = errorDesc;
+            statusMsg.style.color = 'var(--gt-danger)';
+            detailsRow.style.display = 'none';
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⚠️ Location Required to Create Room';
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+document.getElementById('create-room-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('room-alert');
+
+    if (!hasValidLocation) {
+        showAlert('room-alert', 'A valid physical location is required to create a geofenced discussion room.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Creating Room...';
+
+    const lat = parseFloat(document.getElementById('latitude').value);
+    const lng = parseFloat(document.getElementById('longitude').value);
+
+    const payload = {
+        name: document.getElementById('name').value.trim(),
+        category: document.getElementById('category').value,
+        description: document.getElementById('description').value.trim() || null,
+        center_latitude: lat,
+        center_longitude: lng,
+        latitude: lat,
+        longitude: lng,
+        radius_meters: parseInt(document.getElementById('radius').value, 10),
+        duration_hours: parseInt(document.getElementById('duration').value, 10)
+    };
+
+    try {
+        const res = await apiRequest('/api/rooms', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            const room = await res.json();
+            window.location.href = `/rooms/${room.id}`;
+        } else {
+            const data = await res.json();
+            let errorMsg = 'Failed to create room.';
+            if (data.detail) {
+                if (typeof data.detail === 'string') {
+                    errorMsg = data.detail;
+                } else if (Array.isArray(data.detail)) {
+                    errorMsg = data.detail.map(d => d.msg || d.detail || (d.loc ? d.loc.join('.') : 'Validation error')).join('; ');
+                }
+            }
+            showAlert('room-alert', errorMsg);
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Establish Discussion Room';
+        }
+    } catch (err) {
+        console.error('Error creating room:', err);
+        showAlert('room-alert', 'Network or server error creating room.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Establish Discussion Room';
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    fetchCurrentGPS();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block title %}Discover Nearby Discussions — GeoTalk{% endblock %}
+
+{% block content %}
+<div class="gt-discovery-page">
+    <!-- Hero / Discovery Header -->
+    <div class="gt-discovery-hero">
+        <div class="gt-hero-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            Location-Based Discovery
+        </div>
+        <h1 class="gt-hero-title">Discover Nearby Discussions</h1>
+        <p class="gt-hero-subtitle">
+            Join live, ephemeral conversations happening right now on campus, at hackathons, and conferences.
+        </p>
+
+        <!-- GPS Location Status Banner -->
+        <div id="gps-prompt-banner" class="gt-gps-banner">
+            <div class="gt-gps-info">
+                <span class="gt-gps-icon">📍</span>
+                <div>
+                    <strong class="gt-gps-title">Physical Location Required</strong>
+                    <p class="gt-gps-desc">GeoTalk uses your GPS coordinates to discover conversations you are physically eligible to join.</p>
+                </div>
+            </div>
+            <button type="button" id="detect-gps-btn" class="btn" onclick="discoverRooms()">
+                📍 Detect GPS Location
+            </button>
+        </div>
+
+        <div id="discovery-alert" class="alert alert-danger" style="margin-top: 14px;"></div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="gt-filter-toolbar">
+        <div class="gt-search-box">
+            <span class="gt-search-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </span>
+            <input type="text" id="room-search-input" class="gt-search-input" placeholder="Search discussion rooms by name or topic..." oninput="filterRoomsList()">
+        </div>
+        <div class="gt-filter-chips">
+            <button type="button" class="gt-chip active" onclick="setFilter('all', this)">All Rooms</button>
+            <button type="button" class="gt-chip" onclick="setFilter('near', this)">Near Me (&lt;500m)</button>
+            <button type="button" class="gt-chip" onclick="setFilter('hackathon', this)">Hackathons</button>
+            <button type="button" class="gt-chip" onclick="setFilter('workshop', this)">Workshops</button>
+            <button type="button" class="gt-chip" onclick="setFilter('active', this)">Active Now</button>
+        </div>
+    </div>
+
+    <!-- Discussion Rooms Grid -->
+    <div class="gt-rooms-container">
+        <div id="rooms-loading-state" class="gt-empty-state">
+            <div class="spinner" style="width: 32px; height: 32px; border: 3px solid var(--gt-border); border-top-color: var(--gt-brand); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 14px;"></div>
+            <p style="font-weight: 500;">Acquiring GPS location & discovering active discussion rooms...</p>
+        </div>
+        <div id="rooms-list-container" class="gt-rooms-grid" style="display: none;"></div>
+    </div>
+</div>
+
+<style>
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allDiscoveredRooms = [];
+let currentFilter = 'all';
+
+function setFilter(filterType, btn) {
+    currentFilter = filterType;
+    document.querySelectorAll('.gt-chip').forEach(c => c.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderRooms();
+}
+
+function filterRoomsList() {
+    renderRooms();
+}
+
+function formatTimeRemaining(seconds) {
+    if (!seconds || seconds <= 0) return 'Expired';
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    if (hrs > 0) return `${hrs}h ${mins}m left`;
+    return `${mins}m left`;
+}
+
+function renderRooms() {
+    const container = document.getElementById('rooms-list-container');
+    const loadingState = document.getElementById('rooms-loading-state');
+    const query = (document.getElementById('room-search-input').value || '').toLowerCase().trim();
+
+    container.innerHTML = '';
+    loadingState.style.display = 'none';
+    container.style.display = 'grid';
+
+    let filtered = allDiscoveredRooms.filter(r => {
+        const matchesQuery = !query || 
+            (r.name && r.name.toLowerCase().includes(query)) ||
+            (r.description && r.description.toLowerCase().includes(query)) ||
+            (r.category && r.category.toLowerCase().includes(query));
+
+        if (!matchesQuery) return false;
+
+        if (currentFilter === 'near') {
+            return r.distance_meters <= 500;
+        }
+        if (currentFilter === 'hackathon') {
+            return r.category === 'hackathon';
+        }
+        if (currentFilter === 'workshop') {
+            return r.category === 'workshop';
+        }
+        if (currentFilter === 'active') {
+            return r.remaining_seconds > 0;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        container.style.display = 'none';
+        loadingState.style.display = 'flex';
+        loadingState.innerHTML = `
+            <div class="gt-empty-icon">💬</div>
+            <h3>No discussion rooms found</h3>
+            <p>There are no active discussion rooms matching your location or filter.</p>
+            <a href="/rooms/create" class="btn" style="margin-top: 14px;">+ Create a New Room</a>
+        `;
+        return;
+    }
+
+    filtered.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'gt-zone-card';
+        card.onclick = () => window.location.href = `/rooms/${r.id}`;
+
+        const catIcons = {
+            hackathon: '💻 Hackathon',
+            workshop: '🛠️ Workshop',
+            conference: '🎤 Conference',
+            seminar: '📚 Seminar',
+            campus_event: '🎓 Campus Event',
+            general: '💬 Discussion'
+        };
+
+        const categoryBadge = catIcons[r.category] || '💬 Room';
+        const distanceStr = Math.round(r.distance_meters);
+
+        card.innerHTML = `
+            <div class="zt-card-header">
+                <span class="zt-category-pill">${categoryBadge}</span>
+                <span class="zt-distance-pill">📍 ${distanceStr}m away</span>
+            </div>
+            <div class="zt-card-body">
+                <h3 class="zt-card-title">${escapeHtml(r.name)}</h3>
+                <p class="zt-card-desc">${escapeHtml(r.description || 'Tap to join live discussion with nearby participants.')}</p>
+            </div>
+            <div class="zt-card-footer">
+                <div class="zt-card-stats">
+                    <span>👥 ${r.active_members_count || 1} online</span>
+                    <span>•</span>
+                    <span>⏳ ${formatTimeRemaining(r.remaining_seconds)}</span>
+                </div>
+                <a href="/rooms/${r.id}" class="zt-card-btn" onclick="event.stopPropagation();">
+                    Join Room →
+                </a>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function discoverRooms() {
+    const alertEl = document.getElementById('discovery-alert');
+    if (alertEl) alertEl.style.display = 'none';
+
+    const btn = document.getElementById('detect-gps-btn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Locating GPS...';
+    }
+
+    if (!navigator.geolocation) {
+        if (alertEl) {
+            alertEl.textContent = 'Geolocation is not supported by your browser.';
+            alertEl.style.display = 'block';
+        }
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const acc = pos.coords.accuracy;
+
+            try {
+                const res = await apiRequest(`/api/rooms/nearby?lat=${lat}&lng=${lng}&accuracy=${acc}`);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '📍 Refresh Location';
+                }
+
+                if (!res.ok) {
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return;
+                    }
+                    const err = await res.json();
+                    if (alertEl) {
+                        alertEl.textContent = err.detail || 'Failed to search nearby rooms.';
+                        alertEl.style.display = 'block';
+                    }
+                    return;
+                }
+
+                allDiscoveredRooms = await res.json();
+                document.getElementById('gps-prompt-banner').style.display = 'none';
+                renderRooms();
+
+            } catch (e) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '📍 Retry GPS';
+                }
+                if (alertEl) {
+                    alertEl.textContent = 'Network error fetching discussion rooms.';
+                    alertEl.style.display = 'block';
+                }
+            }
+        },
+        (err) => {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '📍 Retry GPS';
+            }
+            let msg = 'Unable to access your location.';
+            if (err.code === 1) msg = 'Location permission was denied. Please allow location access in your browser.';
+            else if (err.code === 2) msg = 'Location unavailable or weak GPS signal.';
+            else if (err.code === 3) msg = 'Location request timed out.';
+            if (alertEl) {
+                alertEl.textContent = msg;
+                alertEl.style.display = 'block';
+            }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    discoverRooms();
+});
+</script>
+{% endblock %}

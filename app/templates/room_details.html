@@ -1,0 +1,2890 @@
+{% extends "base.html" %}
+
+{% block title %}Chat — GeoTalk{% endblock %}
+{% block body_class %}chat-body-active{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="zt-discussion-layout">
+    <!-- Main Discussion Content Area -->
+    <div class="zt-discussion-main" id="room-details-main-pane">
+        <!-- Top Alert Notification Bar -->
+        <div id="room-alert" class="chat-alert chat-alert-danger" style="display: none;"></div>
+        <div id="room-success" class="chat-alert chat-alert-success" style="display: none;"></div>
+
+        <!-- Room Loading State -->
+        <div id="room-loading" class="chat-loading-screen">
+            <div class="spinner"></div>
+            <p>Connecting to discussion zone...</p>
+        </div>
+
+        <!-- Pre-Join / Location Verification Modal/Card -->
+        <div id="room-prejoin" class="chat-prejoin-card" style="display: none;">
+            <div class="prejoin-icon-badge">
+                <span class="prejoin-icon">📍</span>
+            </div>
+            <span id="prejoin-category" class="zt-category-pill">...</span>
+            <h2 id="prejoin-title">Discussion Room</h2>
+            <p id="prejoin-desc" class="prejoin-desc">Checking room details...</p>
+            
+            <div class="prejoin-meta-box">
+                <div class="prejoin-meta-row">
+                    <span>👤 Zone Host</span>
+                    <strong id="prejoin-host">...</strong>
+                </div>
+                <div class="prejoin-meta-row">
+                    <span>📏 Permitted Radius</span>
+                    <strong id="prejoin-radius">...</strong>
+                </div>
+                <div class="prejoin-meta-row">
+                    <span>⏳ Time Remaining</span>
+                    <strong id="prejoin-remaining">...</strong>
+                </div>
+                <div class="prejoin-meta-row">
+                    <span>🛰️ Zone Eligibility</span>
+                    <strong id="prejoin-geostatus" style="color: var(--pal-forest); font-weight: 800;">Checking GPS...</strong>
+                </div>
+            </div>
+
+            <div class="prejoin-actions" style="width: 100%; display: flex; flex-direction: column; gap: 10px;">
+                <button id="join-btn" class="btn" style="width: 100%; padding: 13px; font-size: 1rem;" onclick="handleJoinRoom()">
+                    📍 Verify Location & Enter Zone
+                </button>
+                <a href="/rooms" class="btn btn-secondary" style="width: 100%; padding: 10px; font-size: 0.9rem; text-align: center;">
+                    ← Explore Other Zones
+                </a>
+            </div>
+        </div>
+
+        <!-- Active Chat Room UI -->
+        <div id="room-active-chat" class="wa-chat-screen chat-conversation-wrapper zt-chat-screen" style="display: none; height: 100%; flex-direction: column; min-height: 0;">
+            <!-- Discussion Room Header -->
+            <div class="zt-room-header chat-header">
+                <div class="zt-room-header-left chat-header-left" onclick="openRoomDetailsDrawer()" style="cursor: pointer;" title="View Room Details">
+                    <a href="/rooms" class="zt-back-btn chat-back-btn" onclick="event.stopPropagation();" title="Back to Zones">←</a>
+                    <div id="room-header-avatar" class="zt-room-avatar">💬</div>
+                    <div class="zt-room-info-col chat-title-info">
+                        <div class="zt-room-title-row">
+                            <span id="chat-room-title" class="zt-room-heading chat-room-title">...</span>
+                        </div>
+                        <div class="zt-room-subrow chat-status-subrow">
+                            <span id="ws-status-dot" class="zt-status-dot"></span>
+                            <span id="ws-online-count" class="chat-online-count">0 online</span>
+                            <span>•</span>
+                            <span id="chat-time-remaining" class="chat-time-remaining">⏳ ...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center Restriction Countdown in Header (Top Line where we see the room name) -->
+                <div id="restriction-banner" class="header-restriction-center" style="display: none;">
+                    <div class="header-restriction-pill">
+                        <span class="header-restriction-dot" aria-hidden="true"></span>
+                        <span id="restriction-timer" class="header-restriction-digits">15:00</span>
+                        <button type="button" class="btn-header-restriction-details" onclick="openRestrictionDetailsModal()" title="View restriction details and reason">
+                            Details
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Header Right Actions: Room Details Info & Menu -->
+                <div class="zt-room-header-actions chat-header-right">
+                    <button type="button" id="btn-room-info" class="gt-header-btn" onclick="openRoomDetailsDrawer()" title="Room Information & Attendees">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span>Room Info</span>
+                    </button>
+                    <button type="button" id="room-menu-btn" class="gt-header-btn-icon" onclick="toggleRoomInfoMenu(event)" title="Options">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="1.5"></circle>
+                            <circle cx="12" cy="5" r="1.5"></circle>
+                            <circle cx="12" cy="19" r="1.5"></circle>
+                        </svg>
+                    </button>
+
+                    <!-- Room Info & Actions Dropdown -->
+                    <div id="room-info-dropdown" class="room-dropdown-menu">
+                        <div class="dropdown-header">
+                            <strong id="drop-room-name">...</strong>
+                            <p id="drop-room-desc" class="dropdown-desc">...</p>
+                        </div>
+                        <div class="dropdown-section">
+                            <div class="dropdown-info-item"><span>Host:</span> <strong id="drop-host">...</strong></div>
+                            <div class="dropdown-info-item"><span>Radius:</span> <strong id="drop-radius">...</strong></div>
+                            <div class="dropdown-info-item"><span>Status:</span> <strong id="drop-geofence" style="color:var(--zt-success);">Active Inside Zone</strong></div>
+                        </div>
+                        <div class="dropdown-actions">
+                            <button type="button" class="dropdown-btn" onclick="openRoomDetailsDrawer()">
+                                👥 Participants & Details
+                            </button>
+                            <button type="button" id="mod-panel-btn" class="dropdown-btn" onclick="openModerationModal()" style="display: none;">
+                                🛡️ Moderation Reports
+                            </button>
+                            <button type="button" id="leave-btn" class="dropdown-btn text-warning" onclick="handleLeaveRoom()">
+                                🚪 Leave Room
+                            </button>
+                            <button type="button" id="close-btn" class="dropdown-btn text-danger" onclick="handleCloseRoom()" style="display: none;">
+                                🛑 Close Discussion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Discussion Chat Timeline -->
+            <div id="messages-container" class="zt-timeline wa-chat-timeline chat-messages-container">
+                <!-- Load Older Button -->
+                <div id="load-older-wrap" class="load-older-wrapper" style="display: none;">
+                    <button type="button" id="load-older-btn" class="btn-load-older" onclick="loadOlderMessages()">
+                        ↑ Load earlier messages
+                    </button>
+                </div>
+                
+                <div class="wa-system-pill">
+                    🔒 Messages in this zone are geofenced and automatically expire.
+                </div>
+
+                <div id="chat-empty-state" class="chat-empty-state">
+                    <div class="empty-icon">💬</div>
+                    <p>Welcome to this discussion zone!</p>
+                    <span>Send a message, photo, document, audio, or poll.</span>
+                </div>
+            </div>
+
+            <!-- Inline Poll Creator Drawer -->
+            <div id="inline-poll-drawer" class="inline-poll-drawer" style="display: none;">
+                <div class="poll-drawer-header">
+                    <span>📊 Create a Poll for this Room</span>
+                    <button type="button" class="btn-close-sm" onclick="closePollDrawer()">✕</button>
+                </div>
+                <form id="inline-poll-form" onsubmit="handleInlineCreatePoll(event)">
+                    <input type="text" id="inline-poll-question" class="poll-input" placeholder="Ask a question..." maxlength="255" required autocomplete="off">
+                    <div id="inline-poll-options" class="poll-options-box">
+                        <input type="text" class="poll-input poll-option-input" placeholder="Option 1" maxlength="100" required autocomplete="off">
+                        <input type="text" class="poll-input poll-option-input" placeholder="Option 2" maxlength="100" required autocomplete="off">
+                    </div>
+                    <div class="poll-drawer-footer">
+                        <button type="button" class="btn-subtle" onclick="addPollOption()">+ Add Option</button>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="btn-secondary-sm" onclick="closePollDrawer()">Cancel</button>
+                            <button type="submit" id="btn-submit-poll" class="wa-btn-green" style="padding: 6px 14px; font-size: 0.82rem;">Publish Poll</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Unified Composer Container -->
+            <div class="zt-composer-wrapper wa-composer-wrap composer-container">
+                <!-- Reply-To Preview Banner -->
+                <div id="composer-reply-banner" class="composer-reply-banner" style="display: none;">
+                    <div class="composer-reply-info">
+                        Replying to <strong id="reply-to-user">@username</strong>: <span id="reply-to-snippet">...</span>
+                    </div>
+                    <button type="button" class="composer-reply-close" onclick="cancelReply()" title="Cancel reply">✕</button>
+                </div>
+
+                <!-- Pending Attachments Preview Tray -->
+                <div id="pending-tray" class="pending-tray" style="display: none;"></div>
+
+                <!-- Hidden File Inputs -->
+                <input type="file" id="media-file-input" multiple style="display: none;" onchange="handleFilesSelected(event)">
+                <input type="file" id="camera-file-input" accept="image/*" capture="environment" style="display: none;" onchange="handleFilesSelected(event)">
+
+                <!-- Clean Bottom Sheet / Popover -->
+                <div id="attachment-menu" class="wa-attach-popover attachment-menu-popover" style="display: none;">
+                    <div class="wa-attach-grid attachment-grid">
+                        <button type="button" class="wa-attach-btn attachment-action-btn" onclick="selectAttachmentType('image/*,video/mp4,video/webm')">
+                            <div class="wa-attach-circle circ-media">🖼️</div>
+                            <span>Photos & Video</span>
+                        </button>
+                        <button type="button" class="wa-attach-btn attachment-action-btn" onclick="selectAttachmentType('.pdf,.txt,.csv,.docx,.xlsx,.pptx')">
+                            <div class="wa-attach-circle circ-doc">📄</div>
+                            <span>Document</span>
+                        </button>
+                        <button type="button" class="wa-attach-btn attachment-action-btn" onclick="selectAttachmentType('audio/*,audio/mpeg,audio/mp3,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg,.aac,.flac')">
+                            <div class="wa-attach-circle circ-audio">🎵</div>
+                            <span>Audio</span>
+                        </button>
+                        <button type="button" class="wa-attach-btn attachment-action-btn" onclick="openPollDrawer()">
+                            <div class="wa-attach-circle circ-poll">📊</div>
+                            <span>Poll</span>
+                        </button>
+                        <button type="button" class="wa-attach-btn attachment-action-btn" onclick="toggleStickerPicker(event)">
+                            <div class="wa-attach-circle circ-sticker">🎨</div>
+                            <span>Stickers</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Emoji Picker Tray -->
+                <div id="emoji-picker-tray" class="picker-tray" style="display: none;">
+                    <div class="picker-search-bar">
+                        <input type="text" id="emoji-search-input" class="picker-search" placeholder="Search emojis..." oninput="filterEmojis(event)">
+                    </div>
+                    <div class="picker-categories">
+                        <button type="button" class="picker-cat-btn active" onclick="switchEmojiCat('smileys', this)">😀</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('people', this)">👋</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('nature', this)">🐶</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('food', this)">🍕</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('travel', this)">🚗</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('objects', this)">💡</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('symbols', this)">❤️</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchEmojiCat('recent', this)">🕒</button>
+                    </div>
+                    <div id="emoji-grid" class="picker-grid"></div>
+                </div>
+
+                <!-- Sticker Picker Tray -->
+                <div id="sticker-picker-tray" class="picker-tray" style="display: none;">
+                    <div class="sticker-tray-header">
+                        <span>GeoTalk Stickers</span>
+                        <button type="button" class="btn-close-sm" onclick="closeAllTrays()">✕</button>
+                    </div>
+                    <div class="picker-search-bar" style="margin-bottom: 6px;">
+                        <input type="text" id="sticker-search-input" class="picker-search" placeholder="Search stickers..." oninput="filterStickers(event)">
+                    </div>
+                    <div class="picker-categories">
+                        <button type="button" class="picker-cat-btn active" onclick="switchStickerPack('reactions', this)">Reactions</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchStickerPack('mascot', this)">Mascot</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchStickerPack('campus', this)">Campus</button>
+                        <button type="button" class="picker-cat-btn" onclick="switchStickerPack('moods', this)">Moods</button>
+                    </div>
+                    <div id="sticker-grid" class="sticker-grid"></div>
+                </div>
+
+                <!-- Main Composer Bar: [ + ] [ 🙂 ] [ Type a message... ] [ ➤ ] -->
+                <div id="chat-composer-bar" class="zt-composer-row composer-bar">
+                    <!-- 1. Single Prominent [+] Attachment Button -->
+                    <button type="button" id="btn-plus-attach" class="zt-plus-attach-btn wa-plus-btn plus-btn" onclick="toggleAttachmentMenu(event)" title="Add attachment, poll, or sticker">
+                        +
+                    </button>
+
+                    <!-- 2. Emoji Button -->
+                    <button type="button" id="btn-emoji" class="zt-composer-icon wa-composer-icon composer-icon-btn" onclick="toggleEmojiPicker(event)" title="Insert emoji">
+                        🙂
+                    </button>
+
+                    <!-- 3. Auto-expanding Text Field -->
+                    <textarea id="chat-input" class="zt-composer-input wa-input-pill composer-textarea" rows="1" placeholder="Type a message..." maxlength="1000" autocomplete="off" oninput="handleInputStateChange()" style="overflow: hidden; resize: none; scrollbar-width: none; -ms-overflow-style: none;"></textarea>
+
+                    <!-- 4. Permanent Send Button -->
+                    <button type="button" id="btn-composer-action" class="gt-send-btn composer-action-btn" onclick="submitChatMessage()" title="Send Message">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Image Lightbox Modal -->
+<div id="lightbox-modal" class="lightbox-modal" onclick="closeLightbox(event)">
+    <button type="button" class="lightbox-close" onclick="closeLightbox()" title="Close (Esc)">✕</button>
+    <img id="lightbox-img" class="lightbox-content" alt="Enlarged view">
+</div>
+
+<!-- Message Context Menu (Report, Delete, Block, Restrict) -->
+<div id="message-context-menu" class="message-context-menu" style="display: none;">
+    <button type="button" id="ctx-delete-btn" class="context-item text-danger" style="display: none;">
+        🗑️ Delete Message
+    </button>
+    <button type="button" id="ctx-restrict-btn" class="context-item text-danger" style="display: none;">
+        🛡️ Restrict User (15m)
+    </button>
+    <button type="button" id="ctx-report-btn" class="context-item">
+        🚩 Report Message
+    </button>
+    <button type="button" id="ctx-block-btn" class="context-item text-warning">
+        🚫 Block User
+    </button>
+</div>
+
+<!-- Report Modal -->
+<div id="report-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+        <h3 class="modal-title">Report Content</h3>
+        <p id="report-modal-target-desc" class="modal-desc">Help keep this discussion zone safe and welcoming.</p>
+        <div style="margin-bottom: 0.75rem;">
+            <label class="form-label">Reason</label>
+            <select id="report-reason-select" class="form-control">
+                <option value="HARASSMENT" selected>Harassment or Bullying</option>
+                <option value="SPAM">Spam or Unwanted Promotion</option>
+                <option value="ABUSIVE_LANGUAGE">Abusive Language or Hate Speech</option>
+                <option value="THREATS">Threats of Violence or Harm</option>
+                <option value="DISRUPTIVE_BEHAVIOR">Disruptive or Trolling Behavior</option>
+                <option value="COMMUNITY_VIOLATION">Other Community Rule Violation</option>
+            </select>
+        </div>
+        <div style="margin-bottom: 1rem;">
+            <label class="form-label">Explanation (Optional)</label>
+            <textarea id="report-explanation" class="form-control" rows="2" placeholder="Provide extra context..."></textarea>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeReportModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" onclick="submitReport()">Submit Report</button>
+        </div>
+    </div>
+</div>
+
+<!-- Moderation Reports Modal (For Room Host / Admin) -->
+<div id="moderation-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card modal-lg">
+        <div class="modal-header-row">
+            <h3 class="modal-title">🛡️ Room Moderation Dashboard</h3>
+            <button type="button" class="btn-close-sm" onclick="closeModerationModal()">✕</button>
+        </div>
+        <div id="mod-reports-container" class="mod-reports-list">
+            <p style="text-align: center; color: var(--text-secondary); padding: 1.5rem;">Loading reports...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Quick Reaction Picker (WhatsApp Style) -->
+<div id="floating-reaction-picker" class="floating-reaction-picker" style="display: none;">
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('👍')" title="Thumbs up">👍</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('❤️')" title="Heart">❤️</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('😂')" title="Laughing">😂</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('😮')" title="Surprised">😮</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('😢')" title="Sad">😢</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('🙏')" title="Pray">🙏</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('🔥')" title="Fire">🔥</button>
+    <button type="button" class="floating-reaction-btn" onclick="selectQuickReaction('🎉')" title="Party">🎉</button>
+</div>
+
+<!-- Restriction Details Modal (View full information about read-only mode) -->
+<div id="restriction-details-modal" class="gt-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" onclick="closeRestrictionDetailsModal(event)">
+    <div class="gt-modal-box restriction-details-box" onclick="event.stopPropagation()">
+        <div class="restriction-modal-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="restriction-pulse-dot" aria-hidden="true"></span>
+                <h3 class="gt-modal-title" style="margin: 0; font-size: 1.1rem; color: #EF4444;">🛑 Read-Only Mode (15m)</h3>
+            </div>
+        </div>
+
+        <div class="restriction-modal-badge-row">
+            <span class="restriction-status-tag">🛡️ Host Enforced</span>
+            <span class="restriction-modal-timer-badge">
+                ⏳ <span id="restriction-modal-timer">15:00</span> remaining
+            </span>
+        </div>
+
+        <div class="restriction-reason-card">
+            <div class="restriction-reason-head">
+                <span class="restriction-reason-icon">💬</span>
+                <span class="restriction-reason-title">Host Reason:</span>
+            </div>
+            <div id="restriction-reason-display" class="restriction-reason-quote">
+                "Violating room guidelines"
+            </div>
+        </div>
+
+        <div class="restriction-subtext">
+            <span class="restriction-subtext-icon">👁️</span>
+            <span>You can view all messages in real time, but you cannot send messages, media, or polls until the timer reaches zero.</span>
+        </div>
+
+        <div class="gt-modal-actions" style="margin-top: 6px;">
+            <button type="button" class="btn btn-secondary" style="width: 100%;" onclick="closeRestrictionDetailsModal()">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Custom GeoTalk Confirmation / Prompt Modal -->
+<div id="gt-confirm-modal" class="gt-modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+    <div class="gt-modal-box">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div class="gt-modal-icon-badge" id="gt-confirm-icon">⚠️</div>
+            <div class="gt-modal-text">
+                <h3 id="gt-confirm-title" class="gt-modal-title">Confirm Action</h3>
+                <p id="gt-confirm-message" class="gt-modal-desc">Are you sure you want to proceed?</p>
+            </div>
+        </div>
+        <div id="gt-prompt-input-container" style="display: none;">
+            <input type="text" id="gt-prompt-input" class="form-control" placeholder="Reason..." autocomplete="off">
+        </div>
+        <div class="gt-modal-actions">
+            <button type="button" class="btn btn-secondary" id="gt-confirm-cancel">Cancel</button>
+            <button type="button" class="btn btn-primary" id="gt-confirm-ok">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<!-- Room Details Slide-over Drawer (Core Screen 5) -->
+<div id="room-details-backdrop" class="drawer-backdrop" onclick="closeRoomDetailsDrawer()"></div>
+<div id="room-details-drawer" class="room-details-drawer">
+    <div class="drawer-header">
+        <div>
+            <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--gt-text-primary);">Room Details & Attendees</h4>
+            <span style="font-size: 0.76rem; color: var(--gt-text-muted);">Verified physical participants</span>
+        </div>
+        <button type="button" class="btn-close-sm" onclick="closeRoomDetailsDrawer()" title="Close drawer">✕</button>
+    </div>
+    <div class="drawer-content">
+        <!-- Room Overview Card -->
+        <div class="drawer-section-card" style="text-align: center;">
+            <div id="drawer-avatar" style="width: 72px; height: 72px; border-radius: 50%; background: var(--zt-accent-subtle); border: 2px solid var(--zt-accent-border); display: inline-flex; align-items: center; justify-content: center; font-size: 2.2rem; margin: 0 auto 10px auto;">💬</div>
+            <h3 id="drawer-room-title" style="font-size: 1.15rem; font-weight: 700; color: var(--zt-text-primary); margin-bottom: 4px;">...</h3>
+            <span id="drawer-category-pill" class="wa-zone-badge" style="font-size: 0.8rem; padding: 2px 10px;">General</span>
+            <p id="drawer-desc" style="font-size: 0.88rem; color: var(--zt-text-secondary); margin-top: 10px; line-height: 1.4;">...</p>
+        </div>
+
+        <!-- Geofence & Location -->
+        <div class="drawer-section-card">
+            <div class="drawer-section-title">📍 Location & Geofence</div>
+            <div class="drawer-info-row">
+                <span>Center GPS:</span>
+                <strong id="drawer-coords">...</strong>
+            </div>
+            <div class="drawer-info-row">
+                <span>Permitted Radius:</span>
+                <strong id="drawer-radius">...</strong>
+            </div>
+            <div class="drawer-info-row">
+                <span>Eligibility:</span>
+                <strong id="drawer-eligibility" style="color: var(--zt-success);">✓ Active Inside Zone</strong>
+            </div>
+        </div>
+
+        <!-- Room Host & Expiry -->
+        <div class="drawer-section-card">
+            <div class="drawer-section-title">⏳ Lifecycle & Host</div>
+            <div class="drawer-info-row">
+                <span>Host:</span>
+                <strong id="drawer-host">@...</strong>
+            </div>
+            <div class="drawer-info-row">
+                <span>Time Remaining:</span>
+                <strong id="drawer-remaining">...</strong>
+            </div>
+        </div>
+
+        <!-- Active Participants Section -->
+        <div class="drawer-section-card">
+            <div class="drawer-section-title" style="display: flex; justify-content: space-between;">
+                <span>👥 Active Participants</span>
+                <span id="drawer-online-badge" class="wa-chat-badge">0</span>
+            </div>
+            <div id="drawer-participants-list" class="drawer-participants-list">
+                <div style="font-size: 0.82rem; color: var(--zt-text-muted);">Listening for active members...</div>
+            </div>
+        </div>
+
+        <!-- Room Actions & Settings -->
+        <div class="drawer-section-card" style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="drawer-section-title">⚙️ Room Settings & Actions</div>
+            <button type="button" id="drawer-mod-btn" class="btn btn-secondary" onclick="openModerationModal()" style="display: none; width: 100%; justify-content: flex-start;">
+                🛡️ View Moderation Reports
+            </button>
+            <button type="button" id="drawer-leave-btn" class="btn btn-secondary" onclick="handleLeaveRoom()" style="width: 100%; justify-content: flex-start; color: var(--zt-warning);">
+                🚪 Leave Discussion Room
+            </button>
+            <button type="button" id="drawer-close-btn" class="btn btn-secondary" onclick="handleCloseRoom()" style="display: none; width: 100%; justify-content: flex-start; color: var(--zt-danger);">
+                🛑 Terminate & Close Discussion
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* =====================================================================
+   GeoTalk — Streamlined Chat, Direct Polls & Fixed Media Audio
+   ===================================================================== */
+
+const roomId = parseInt(window.location.pathname.split('/').pop(), 10);
+let currentUser = null;
+let roomData = null;
+let isMember = false;
+let isHost = false;
+let socket = null;
+let socketConnected = false;
+let pendingFiles = [];
+let oldestMessageId = null;
+
+// Voice recording state
+let mediaRecorder = null;
+let audioChunks = [];
+let recordedVoiceBlob = null;
+let recordingStartTime = 0;
+let recordingTimerInterval = null;
+let recordedDurationSeconds = 0;
+
+// Context menu state
+let activeContextTarget = null;
+let reportTarget = { userId: null, messageId: null };
+
+// Active polls registry: pollId -> pollData
+const roomPollsMap = new Map();
+
+// Built-in Sticker Catalog
+const stickerCatalog = {
+    reactions: [
+        { id: 'thumbs_up', name: 'Thumbs Up', url: '/static/stickers/stk_thumbs_up.svg' },
+        { id: 'heart', name: 'Heart', url: '/static/stickers/stk_heart.svg' },
+        { id: 'fire', name: 'Fire', url: '/static/stickers/stk_fire.svg' },
+        { id: 'party', name: 'Party', url: '/static/stickers/stk_party.svg' },
+        { id: 'mind_blown', name: 'Mind Blown', url: '/static/stickers/stk_mind_blown.svg' },
+        { id: 'laugh', name: 'Laughing', url: '/static/stickers/stk_laugh.svg' },
+        { id: 'rocket', name: 'Rocket', url: '/static/stickers/stk_rocket.svg' },
+        { id: '100', name: '100', url: '/static/stickers/stk_100.svg' },
+        { id: 'clap', name: 'Clap', url: '/static/stickers/stk_clap.svg' }
+    ],
+    mascot: [
+        { id: 'mascot_hello', name: 'Hello', url: '/static/stickers/stk_mascot_hello.svg' },
+        { id: 'mascot_think', name: 'Thinking', url: '/static/stickers/stk_mascot_think.svg' },
+        { id: 'mascot_cool', name: 'Cool', url: '/static/stickers/stk_mascot_cool.svg' }
+    ],
+    campus: [
+        { id: 'coffee', name: 'Coffee', url: '/static/stickers/stk_coffee.svg' },
+        { id: 'laptop', name: 'Coding', url: '/static/stickers/stk_laptop.svg' },
+        { id: 'study', name: 'Study', url: '/static/stickers/stk_study.svg' },
+        { id: 'geopin', name: 'Location Pin', url: '/static/stickers/stk_geopin.svg' },
+        { id: 'bulb', name: 'Idea', url: '/static/stickers/stk_bulb.svg' },
+        { id: 'trophy', name: 'Trophy', url: '/static/stickers/stk_trophy.svg' }
+    ],
+    moods: [
+        { id: 'sparkles', name: 'Sparkles', url: '/static/stickers/stk_sparkles.svg' },
+        { id: 'check', name: 'Verified', url: '/static/stickers/stk_check.svg' },
+        { id: 'wave', name: 'Wave', url: '/static/stickers/stk_wave.svg' }
+    ]
+};
+
+// Categorized Emoji Catalog
+const emojiCatalog = {
+    smileys: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🤩','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓'],
+    people: ['👋','🤚','🖐️','✋','🖖','👌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','✍️','💪','🧠','👀','👁️','👅','👄'],
+    nature: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🐛','🦋','🐌','🐞','🐜','🌸','🌺','🌻','🌲','🌴'],
+    food: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🍔','🍟','🍕','🌭','🥪','🌮','🌯','🍜','🍝','🍣','🍱','🍦','🍰','🍫','🍿','🍩','☕','🍵'],
+    travel: ['🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🛴','🚲','🛵','🏍️','✈️','🚀','🛸','🚁','🛶','⛵','🚤','⚓','🚦','🚥','🗺️','🏖️','🏕️','🏙️','🌄','🌅','⛺'],
+    objects: ['💡','🔦','🕯️','📱','💻','⌨️','🖥️','🖨️','📷','🎥','📺','📻','🎙️','⏰','⏱️','🔋','🔌','💎','🔮','🧿','🔭','🔬','🩹','🔑','🚪','📦','✉️','📝','📌','📎','✂️','🔒','🔓'],
+    symbols: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓','🆔','💯','💢','💥','💫','💬','🗨️','📢','📣','🔔','🔕','🎵','🎶','💤','⚠️','🚫','⛔','✅','❌','❓','❗']
+};
+
+/* =====================================================================
+   INITIALIZATION & ROOM STATUS
+   ===================================================================== */
+document.addEventListener('DOMContentLoaded', async () => {
+    initEmojiPicker();
+    initStickerPicker();
+    setupTextareaAutoResize();
+    await initRoom();
+    loadSidebarRooms();
+});
+
+async function initRoom() {
+    try {
+        // Fetch current user
+        const meRes = await apiRequest('/api/auth/me');
+        if (meRes.ok) {
+            currentUser = await meRes.json();
+            if (currentUser && currentUser.profile && currentUser.profile.avatar) {
+                const avEl = document.getElementById('room-sidebar-avatar');
+                if (avEl) {
+                    if (currentUser.profile.avatar.startsWith('custom_avatar_')) {
+                        avEl.innerHTML = `<img src="/api/profiles/avatars/${encodeURIComponent(currentUser.profile.avatar)}" alt="Avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+                    } else {
+                        const map = { "preset_1.png": "🚀", "preset_2.png": "🦊", "preset_3.png": "⚡", "preset_4.png": "☕", "preset_5.png": "🎓", "preset_6.png": "🌌" };
+                        avEl.textContent = map[currentUser.profile.avatar] || '🚀';
+                    }
+                }
+            }
+        }
+
+        // Fetch room metadata
+        const roomRes = await apiRequest(`/api/rooms/${roomId}`);
+        if (!roomRes.ok) {
+            if (roomRes.status === 401) {
+                window.location.href = '/login';
+                return;
+            }
+            const err = await roomRes.json();
+            showChatAlert(err.detail || 'Could not load room.');
+            document.getElementById('room-loading').style.display = 'none';
+            return;
+        }
+
+        roomData = await roomRes.json();
+        isHost = Boolean(roomData.is_creator) || (currentUser && currentUser.id === roomData.creator_id) || (currentUser && currentUser.is_admin);
+
+        // Populate details
+        document.getElementById('chat-room-title').textContent = roomData.name;
+        const categoryEmojis = {
+            'hackathon': '💻',
+            'workshop': '🛠️',
+            'conference': '🎙️',
+            'seminar': '🎓',
+            'campus_event': '🎉',
+            'general': '💬'
+        };
+        const catEmoji = categoryEmojis[roomData.category] || '💬';
+        const avHeader = document.getElementById('room-header-avatar');
+        if (avHeader) avHeader.textContent = catEmoji;
+
+        document.getElementById('drop-room-name').textContent = roomData.name;
+        document.getElementById('drop-room-desc').textContent = roomData.description || 'No description provided.';
+        document.getElementById('drop-host').textContent = `@${roomData.creator_username}`;
+        document.getElementById('drop-radius').textContent = `${roomData.radius_meters}m`;
+
+        document.getElementById('prejoin-title').textContent = roomData.name;
+        document.getElementById('prejoin-category').textContent = roomData.category || 'GENERAL';
+        document.getElementById('prejoin-desc').textContent = roomData.description || 'Join this live physical discussion zone.';
+        document.getElementById('prejoin-host').textContent = `@${roomData.creator_username}`;
+        document.getElementById('prejoin-radius').textContent = `${roomData.radius_meters}m`;
+
+        // Moderator menu options
+        if (isHost) {
+            document.getElementById('mod-panel-btn').style.display = 'flex';
+            document.getElementById('close-btn').style.display = 'flex';
+        }
+
+        startDurationCountdown(roomData.expires_at, roomData.remaining_seconds);
+
+        // Check if user is already an active member or creator
+        isMember = Boolean(roomData.is_member) || isHost;
+
+        document.getElementById('room-loading').style.display = 'none';
+
+        if (isMember) {
+            activateChatInterface();
+        } else {
+            document.getElementById('room-prejoin').style.display = 'flex';
+            checkUserGeofence();
+        }
+
+    } catch (e) {
+        console.error('Initialization error:', e);
+        showChatAlert('Network error initializing room.');
+        document.getElementById('room-loading').style.display = 'none';
+    }
+}
+
+function activateChatInterface() {
+    document.getElementById('room-prejoin').style.display = 'none';
+    document.getElementById('room-active-chat').style.display = 'flex';
+    initWebSocket();
+    loadInitialMessages();
+    loadInitialPolls();
+    checkActiveRestrictions();
+}
+
+function checkUserGeofence() {
+    const geoEl = document.getElementById('prejoin-geostatus');
+    if (!navigator.geolocation) {
+        geoEl.textContent = 'Geolocation unsupported';
+        geoEl.style.color = 'var(--zt-danger)';
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            geoEl.textContent = '✓ GPS Verified — Ready to Enter';
+            geoEl.style.color = 'var(--pal-forest)';
+        },
+        (err) => {
+            geoEl.textContent = 'Location Permission Required';
+            geoEl.style.color = 'var(--zt-danger)';
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+    );
+}
+
+async function handleJoinRoom() {
+    const joinBtn = document.getElementById('join-btn');
+    joinBtn.disabled = true;
+    joinBtn.textContent = 'Verifying physical zone...';
+
+    if (!navigator.geolocation) {
+        showChatAlert('Geolocation is not supported by your browser.');
+        joinBtn.disabled = false;
+        joinBtn.textContent = '📍 Verify Location & Enter Zone';
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            try {
+                const reportedAcc = typeof pos.coords.accuracy === 'number' && !isNaN(pos.coords.accuracy) ? pos.coords.accuracy : 15.0;
+                const safeAccuracy = Math.min(reportedAcc, 1000.0);
+
+                const res = await apiRequest(`/api/rooms/${roomId}/join`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        accuracy: safeAccuracy
+                    })
+                });
+
+                if (res.ok) {
+                    isMember = true;
+                    activateChatInterface();
+                } else {
+                    const err = await res.json();
+                    showChatAlert(err.detail || 'Could not verify zone membership.');
+                    joinBtn.disabled = false;
+                    joinBtn.textContent = '📍 Verify Location & Enter Zone';
+                }
+            } catch (e) {
+                showChatAlert('Network error joining room.');
+                joinBtn.disabled = false;
+                joinBtn.textContent = '📍 Verify Location & Enter Zone';
+            }
+        },
+        (err) => {
+            showChatAlert('Location access denied. GeoTalk requires GPS to verify physical room attendance.');
+            joinBtn.disabled = false;
+            joinBtn.textContent = '📍 Verify Location & Enter Zone';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+    );
+}
+
+/* =====================================================================
+   CUSTOM GEOTALK CONFIRMATION & PROMPT DIALOG
+   ===================================================================== */
+function showConfirmDialog({
+    title = 'Confirm Action',
+    message = 'Are you sure you want to proceed?',
+    icon = '⚠️',
+    confirmText = 'Confirm',
+    cancelText = 'Cancel',
+    isDestructive = false,
+    showInput = false,
+    inputPlaceholder = 'Reason...',
+    inputDefault = ''
+}) {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('gt-confirm-modal');
+        const titleEl = document.getElementById('gt-confirm-title');
+        const msgEl = document.getElementById('gt-confirm-message');
+        const iconEl = document.getElementById('gt-confirm-icon');
+        const okBtn = document.getElementById('gt-confirm-ok');
+        const cancelBtn = document.getElementById('gt-confirm-cancel');
+        const inputWrap = document.getElementById('gt-prompt-input-container');
+        const inputEl = document.getElementById('gt-prompt-input');
+
+        if (!modal) {
+            resolve(window.confirm(message));
+            return;
+        }
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        iconEl.textContent = icon;
+        okBtn.textContent = confirmText;
+        cancelBtn.textContent = cancelText;
+
+        if (isDestructive) {
+            okBtn.className = 'btn btn-danger';
+        } else {
+            okBtn.className = 'btn btn-primary';
+        }
+
+        if (showInput) {
+            inputWrap.style.display = 'block';
+            inputEl.value = inputDefault;
+            inputEl.placeholder = inputPlaceholder;
+            setTimeout(() => inputEl.focus(), 60);
+        } else {
+            inputWrap.style.display = 'none';
+        }
+
+        modal.style.display = 'flex';
+
+        function cleanup() {
+            modal.style.display = 'none';
+            okBtn.onclick = null;
+            cancelBtn.onclick = null;
+            document.removeEventListener('keydown', handleKey);
+        }
+
+        function handleKey(e) {
+            if (e.key === 'Escape') {
+                cleanup();
+                resolve(false);
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+                if (showInput && document.activeElement === inputEl) {
+                    cleanup();
+                    resolve(inputEl.value.trim());
+                }
+            }
+        }
+
+        okBtn.onclick = () => {
+            const val = showInput ? (inputEl.value.trim() || true) : true;
+            cleanup();
+            resolve(val);
+        };
+
+        cancelBtn.onclick = () => {
+            cleanup();
+            resolve(false);
+        };
+
+        document.addEventListener('keydown', handleKey);
+    });
+}
+
+async function handleLeaveRoom() {
+    closeRoomInfoMenu();
+    const confirmed = await showConfirmDialog({
+        title: 'Leave Discussion Room?',
+        message: 'You can rejoin anytime while you are physically within the room boundary.',
+        icon: '🚪',
+        confirmText: 'Leave Room',
+        cancelText: 'Stay',
+        isDestructive: false
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/leave`, { method: 'POST' });
+        if (res.ok) {
+            window.location.href = '/rooms';
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Failed to leave room.');
+        }
+    } catch (e) {
+        showChatAlert('Network error leaving room.');
+    }
+}
+
+async function handleCloseRoom() {
+    closeRoomInfoMenu();
+    const confirmed = await showConfirmDialog({
+        title: 'Close Discussion Room?',
+        message: 'Are you sure you want to terminate this room? This will permanently end the discussion for all participants.',
+        icon: '🛑',
+        confirmText: 'Close Room',
+        cancelText: 'Keep Open',
+        isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/close`, { method: 'POST' });
+        if (res.ok) {
+            window.location.href = '/rooms';
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Failed to close room.');
+        }
+    } catch (e) {
+        showChatAlert('Network error closing room.');
+    }
+}
+
+function parseUtcDate(isoStr) {
+    if (!isoStr) return null;
+    let iso = String(isoStr).trim();
+    if (!iso.endsWith('Z') && !iso.includes('+') && !iso.includes('-') || (iso.length <= 19 && !iso.endsWith('Z') && !iso.includes('+'))) {
+        if (iso.includes(' ') && !iso.includes('T')) iso = iso.replace(' ', 'T');
+        if (!iso.endsWith('Z') && !iso.includes('+')) {
+            iso = iso + 'Z';
+        }
+    }
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+function formatExpirationDateTime(isoStr) {
+    const d = parseUtcDate(isoStr);
+    if (!d) return '';
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' +
+           d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function startDurationCountdown(expiresAtIso, serverRemainingSeconds) {
+    const parsedDate = parseUtcDate(expiresAtIso);
+    let target = parsedDate ? parsedDate.getTime() : null;
+
+    // Anchor target with server-calculated remaining seconds to eliminate any client clock / timezone skew
+    if (typeof serverRemainingSeconds === 'number' && !isNaN(serverRemainingSeconds) && serverRemainingSeconds >= 0) {
+        target = Date.now() + (serverRemainingSeconds * 1000);
+    }
+
+    if (!target) return;
+    const formattedExpiry = formatExpirationDateTime(expiresAtIso);
+
+    function update() {
+        const now = Date.now();
+        const diff = Math.max(0, Math.floor((target - now) / 1000));
+        const hours = Math.floor(diff / 3600);
+        const mins = Math.floor((diff % 3600) / 60);
+        const text = diff > 0 ? `${hours}h ${mins}m left` : 'Expired';
+        
+        const el = document.getElementById('chat-time-remaining');
+        if (el) {
+            el.textContent = `⏳ ${text}`;
+            el.title = formattedExpiry ? `Expires on ${formattedExpiry}` : text;
+        }
+
+        const pre = document.getElementById('prejoin-remaining');
+        if (pre) pre.textContent = formattedExpiry ? `${text} (Expires on ${formattedExpiry})` : text;
+
+        const drawerRem = document.getElementById('drawer-remaining');
+        if (drawerRem) {
+            drawerRem.textContent = formattedExpiry ? `${formattedExpiry} (${text})` : text;
+        }
+
+        if (diff <= 0) {
+            const dot = document.getElementById('ws-status-dot');
+            if (dot) dot.className = 'status-dot status-disconnected';
+        }
+    }
+    update();
+    if (window._countdownInterval) clearInterval(window._countdownInterval);
+    window._countdownInterval = setInterval(update, 10000);
+}
+
+/* =====================================================================
+   WEBSOCKET & MESSAGING
+   ===================================================================== */
+function initWebSocket() {
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        return;
+    }
+
+    const wsProto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';
+    const wsUrl = `${wsProto}${window.location.host}/ws/rooms/${roomId}`;
+
+    const dot = document.getElementById('ws-status-dot');
+    dot.className = 'status-dot status-connecting';
+
+    socket = new WebSocket(wsUrl);
+
+    socket.onopen = () => {
+        socketConnected = true;
+        dot.className = 'status-dot status-connected';
+    };
+
+    socket.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'new_message') {
+                appendMessageToTimeline(data);
+            } else if (data.type === 'message_deleted') {
+                const el = document.getElementById(`msg-row-${data.message_id}`);
+                if (el) el.remove();
+            } else if (data.type === 'poll_created') {
+                renderPollCard(data.poll, true);
+            } else if (data.type === 'poll_voted') {
+                updatePollVoteData(data.poll_id, data.total_votes, data.options);
+            } else if (data.type === 'poll_closed') {
+                markPollAsClosed(data.poll_id);
+            } else if (data.type === 'message_reaction') {
+                updateMessageReactionsDOM(data.message_id, data.reactions);
+            } else if (data.type === 'user_restricted') {
+                if (currentUser && data.user_id === currentUser.id) {
+                    activateReadOnlyMode({
+                        reason: data.reason,
+                        expiresAt: data.expires_at,
+                        durationMinutes: data.duration_minutes
+                    });
+                    showChatAlert(`🛑 You have been placed in read-only mode for 15 minutes. Reason: ${data.reason}`);
+                }
+                const drawer = document.getElementById('room-details-drawer');
+                if (drawer && drawer.classList.contains('open')) {
+                    loadRoomParticipants();
+                }
+            } else if (data.type === 'system') {
+                let msg = data.message;
+                const isTargetUser = currentUser && (
+                    (data.target_user_id && data.target_user_id === currentUser.id) ||
+                    (data.target_username && data.target_username.toLowerCase() === (currentUser.username || '').toLowerCase())
+                );
+                if (isTargetUser && data.self_message) {
+                    msg = data.self_message;
+                } else if (currentUser && currentUser.username && msg && msg.includes(`@${currentUser.username} was placed in read-only mode`)) {
+                    msg = msg.replace(`@${currentUser.username} was placed in read-only mode`, 'You were placed in read-only mode');
+                }
+                appendSystemTimelineEvent(msg);
+                if (data.online_count !== undefined) {
+                    document.getElementById('ws-online-count').textContent = `👥 ${data.online_count} online`;
+                    const badge = document.getElementById('drawer-online-badge');
+                    if (badge) badge.textContent = data.online_count;
+                }
+                const drawer = document.getElementById('room-details-drawer');
+                if (drawer && drawer.classList.contains('open')) {
+                    loadRoomParticipants();
+                }
+            } else if (data.type === 'error') {
+                showChatAlert(`⚠️ ${data.message}`);
+            } else if (data.type === 'room_ended') {
+                dot.className = 'status-dot status-disconnected';
+                showChatAlert(`🛑 ${data.reason || 'This discussion has expired or closed.'}`);
+                disableComposer();
+            }
+        } catch (e) {
+            console.error('WebSocket receive error:', e);
+        }
+    };
+
+    socket.onclose = () => {
+        socketConnected = false;
+        dot.className = 'status-dot status-disconnected';
+        if (isMember && roomData && roomData.status === 'ACTIVE') {
+            setTimeout(() => { if (isMember) initWebSocket(); }, 3500);
+        }
+    };
+}
+
+function disableComposer() {
+    const input = document.getElementById('chat-input');
+    const actionBtn = document.getElementById('btn-composer-action');
+    if (input) input.disabled = true;
+    if (actionBtn) actionBtn.disabled = true;
+}
+
+/* =====================================================================
+   MESSAGE TIMELINE & RENDERING
+   ===================================================================== */
+async function loadInitialMessages() {
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/messages?limit=40`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const container = document.getElementById('messages-container');
+        const emptyState = document.getElementById('chat-empty-state');
+
+        if (data.messages && data.messages.length > 0) {
+            if (emptyState) emptyState.remove();
+            oldestMessageId = data.messages[0].id;
+            
+            data.messages.forEach(msg => {
+                const el = createMessageNode(msg);
+                container.appendChild(el);
+            });
+
+            if (data.has_more) {
+                document.getElementById('load-older-wrap').style.display = 'block';
+            }
+            container.scrollTop = container.scrollHeight;
+        }
+    } catch (e) {
+        console.error('Failed to load messages:', e);
+    }
+}
+
+async function loadOlderMessages() {
+    if (!oldestMessageId) return;
+    const btn = document.getElementById('load-older-btn');
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/messages?limit=30&before_id=${oldestMessageId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const container = document.getElementById('messages-container');
+        const prevHeight = container.scrollHeight;
+
+        if (data.messages && data.messages.length > 0) {
+            oldestMessageId = data.messages[0].id;
+            const fragment = document.createDocumentFragment();
+
+            data.messages.forEach(msg => {
+                const el = createMessageNode(msg);
+                fragment.appendChild(el);
+            });
+
+            // Insert after load-older wrap
+            const wrap = document.getElementById('load-older-wrap');
+            wrap.after(fragment);
+
+            // Maintain scroll position
+            container.scrollTop = container.scrollHeight - prevHeight;
+
+            if (!data.has_more) {
+                wrap.style.display = 'none';
+            }
+        } else {
+            document.getElementById('load-older-wrap').style.display = 'none';
+        }
+    } catch (e) {
+        console.error('Error loading older messages:', e);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '↑ Load earlier messages';
+    }
+}
+
+function formatMessageTime(rawTime) {
+    if (!rawTime) return '';
+    let iso = String(rawTime).trim();
+    if (!iso.endsWith('Z') && !iso.includes('+')) {
+        if (iso.includes(' ') && !iso.includes('T')) {
+            iso = iso.replace(' ', 'T');
+        }
+        iso = iso + 'Z';
+    }
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function createMessageNode(msg) {
+    const isSelf = Boolean(currentUser && (msg.user_id === currentUser.id));
+    const isRoomHost = Boolean(roomData && (msg.user_id === roomData.creator_id));
+    const row = document.createElement('div');
+    row.id = `msg-row-${msg.id}`;
+
+    // Format time in user's local timezone
+    const timeStr = formatMessageTime(msg.created_at);
+
+    // Attachments HTML
+    let attachmentsHtml = '';
+    if (msg.attachments && msg.attachments.length > 0) {
+        attachmentsHtml = renderAttachmentsHtml(msg.attachments);
+    }
+
+    // Parse reply quote if message starts with "> @"
+    let replyQuoteHtml = '';
+    let messageBody = msg.content || '';
+    if (messageBody.startsWith('> @')) {
+        const firstNewline = messageBody.indexOf('\n\n');
+        if (firstNewline !== -1) {
+            const quotePart = messageBody.substring(0, firstNewline);
+            messageBody = messageBody.substring(firstNewline + 2);
+            const match = quotePart.match(/^>\s*@([^:]+):\s*(.*)$/);
+            if (match) {
+                replyQuoteHtml = `
+                    <div class="zt-msg-quote chat-reply-quote">
+                        <div class="chat-reply-quote-sender"><strong>@${escapeHtml(match[1])}</strong></div>
+                        <div class="chat-reply-quote-text">${escapeHtml(match[2])}</div>
+                    </div>
+                `;
+            }
+        }
+    }
+
+    // Avatar presentation
+    let avatarHtml = '💬';
+    if (msg.user_avatar) {
+        if (msg.user_avatar.startsWith('custom_avatar_')) {
+            avatarHtml = `<img src="/api/profiles/avatars/${encodeURIComponent(msg.user_avatar)}" alt="Avatar">`;
+        } else {
+            const map = { "preset_1.png": "🚀", "preset_2.png": "🦊", "preset_3.png": "⚡", "preset_4.png": "☕", "preset_5.png": "🎓", "preset_6.png": "🌌" };
+            avatarHtml = map[msg.user_avatar] || '👤';
+        }
+    } else {
+        avatarHtml = (msg.username ? msg.username.charAt(0).toUpperCase() : '👤');
+    }
+
+    // Check if message is a transparent sticker
+    let stickerUrl = null;
+    const stickerUrlMatch = messageBody.match(/^\[sticker:([^\]]+)\]$/i);
+    if (stickerUrlMatch) {
+        stickerUrl = stickerUrlMatch[1];
+    } else {
+        const legacyMatch = messageBody.match(/^\[Sticker:\s*([^\]]+)\]$/i);
+        if (legacyMatch) {
+            const name = legacyMatch[1].trim().toLowerCase();
+            for (const cat of Object.values(stickerCatalog)) {
+                const found = cat.find(s => s.name.toLowerCase() === name || s.id.toLowerCase() === name);
+                if (found) {
+                    stickerUrl = found.url;
+                    break;
+                }
+            }
+        }
+    }
+
+    const isSticker = Boolean(stickerUrl || (msg.attachments && msg.attachments.length === 1 && msg.attachments[0].media_type === 'STICKER' && !messageBody));
+    const cleanSnippet = (messageBody || (msg.attachments && msg.attachments.length > 0 ? `[${msg.attachments[0].media_type.toLowerCase()}]` : 'Message')).substring(0, 60);
+
+    row.className = `zt-msg-card chat-message-row wa-msg-row ${isSelf ? 'self-post outgoing wa-msg-self msg-self' : 'incoming wa-msg-other msg-other'}${isSticker ? ' is-sticker-message' : ''}`;
+
+    const reactionsHtml = `<div class="wa-msg-reactions" id="msg-reactions-${msg.id}">${renderReactionsHtml(msg.reactions, msg.id)}</div>`;
+
+    let contentHtml = '';
+    if (stickerUrl) {
+        contentHtml = `<div class="chat-sticker-container"><img src="${escapeHtml(stickerUrl)}" class="chat-sticker-img" alt="Sticker" loading="lazy"></div>`;
+    } else if (messageBody) {
+        contentHtml = `<div class="zt-msg-content chat-msg-text wa-msg-text">${escapeHtml(messageBody)}</div>`;
+    }
+
+    row.innerHTML = `
+        <div class="zt-msg-avatar">
+            ${avatarHtml}
+        </div>
+        <div class="zt-msg-body">
+            <div class="zt-msg-header">
+                <div class="zt-msg-author-row">
+                    <span class="zt-msg-author wa-msg-sender">@${escapeHtml(msg.username)}</span>
+                    ${isRoomHost ? '<span class="zt-geo-badge" style="background:var(--zt-amber-subtle);color:#c46d14;border:1px solid var(--zt-amber-border);font-weight:700;">HOST</span>' : ''}
+                    ${isSelf ? '<span class="zt-geo-badge" style="background:var(--zt-primary-subtle);color:var(--pal-forest);border:1px solid var(--zt-primary-border);font-weight:700;">YOU</span>' : ''}
+                    <span class="zt-msg-time wa-msg-time">${timeStr}</span>
+                </div>
+            </div>
+            ${replyQuoteHtml}
+            ${contentHtml}
+            ${attachmentsHtml}
+            ${reactionsHtml}
+        </div>
+        <div class="zt-msg-actions">
+            <button type="button" class="zt-action-btn btn-msg-react" onclick="openReactionPicker(event, ${msg.id})" title="Add reaction">😊+</button>
+            <button type="button" class="zt-action-btn" onclick="initiateReply(${msg.id}, '${escapeHtml(msg.username)}', '${escapeHtml(cleanSnippet)}')" title="Reply to post">↩️ Reply</button>
+            <button type="button" class="zt-action-btn btn-msg-more" onclick="openMessageContextMenu(event, ${msg.id}, ${msg.user_id})" title="More options">⋮</button>
+        </div>
+    `;
+
+    return row;
+}
+
+function renderReactionsHtml(reactions, messageId) {
+    if (!reactions || !reactions.length) return '';
+    return reactions.map(r => {
+        const isUserReacted = r.user_reacted || (currentUser && r.user_ids && r.user_ids.includes(currentUser.id));
+        return `
+            <button type="button" class="wa-reaction-chip ${isUserReacted ? 'active' : ''}" 
+                    onclick="handleReactionClick(${messageId}, '${escapeHtml(r.emoji)}')" 
+                    title="${r.count} reaction${r.count === 1 ? '' : 's'}">
+                <span class="wa-reaction-emoji">${r.emoji}</span>
+                <span class="wa-reaction-count">${r.count}</span>
+            </button>
+        `;
+    }).join('');
+}
+
+function renderAttachmentsHtml(attachments) {
+    const images = attachments.filter(a => a.media_type === 'IMAGE');
+    const videos = attachments.filter(a => a.media_type === 'VIDEO');
+    const audios = attachments.filter(a => a.media_type === 'AUDIO');
+    const voices = attachments.filter(a => a.media_type === 'VOICE');
+    const docs = attachments.filter(a => a.media_type === 'DOCUMENT');
+    const stickers = attachments.filter(a => a.media_type === 'STICKER');
+
+    let out = '<div class="msg-attachments-wrap">';
+
+    // 1. Images
+    if (images.length > 0) {
+        out += `<div class="attachment-gallery-grid grid-count-${Math.min(images.length, 4)}">`;
+        images.forEach(img => {
+            const thumb = img.thumbnail_url || img.url;
+            out += `
+                <div class="gallery-item-wrap" onclick="openLightbox('${img.url}')">
+                    <img src="${thumb}" class="gallery-image" alt="${escapeHtml(img.original_filename)}" loading="lazy">
+                </div>
+            `;
+        });
+        out += '</div>';
+    }
+
+    // 2. Videos (with native controls, playsinline, and download link for original pristine audio)
+    videos.forEach(vid => {
+        out += `
+            <div class="video-attachment-card">
+                <video controls playsinline preload="metadata" class="chat-video-player">
+                    <source src="${vid.url}" type="${vid.content_type || 'video/mp4'}">
+                    Your browser does not support HTML5 video playback.
+                </video>
+                <div class="video-card-footer">
+                    <span class="video-name">🎥 ${escapeHtml(vid.original_filename)}</span>
+                    <a href="${vid.download_url}" download class="video-dl-btn" title="Download original video with audio">
+                        ⬇️ ${formatFileSize(vid.file_size)}
+                    </a>
+                </div>
+            </div>
+        `;
+    });
+
+    // 3. WhatsApp-Style Voice Notes
+    voices.forEach(v => {
+        const durationDisplay = formatDuration(v.duration_seconds || 0);
+        out += `
+            <div class="wa-voice-card chat-voice-card" id="voice-card-${v.id}">
+                <button type="button" class="wa-voice-play-btn voice-card-play-btn" onclick="togglePlayVoice(this, '${v.url}', ${v.duration_seconds || 0})" title="Play Voice Note">
+                    ▶
+                </button>
+                <div class="wa-voice-track voice-card-track">
+                    <div class="wa-voice-slider voice-waveform-slider" onclick="seekVoiceTrack(event, this)">
+                        <div class="wa-voice-fill voice-track-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="wa-voice-time-row voice-track-time">
+                        <span class="voice-current-time">0:00</span>
+                        <span class="voice-total-time">${durationDisplay}</span>
+                    </div>
+                </div>
+                <span class="wa-voice-mic-badge">🎙️</span>
+                <audio preload="auto" src="${v.url}" class="hidden-voice-audio"></audio>
+            </div>
+        `;
+    });
+
+    // 4. Audio Files
+    audios.forEach(aud => {
+        out += `
+            <div class="chat-audio-card">
+                <span class="audio-icon">🎵</span>
+                <div class="audio-info">
+                    <span class="audio-title">${escapeHtml(aud.original_filename)}</span>
+                    <audio controls preload="metadata" src="${aud.url}" class="chat-native-audio"></audio>
+                </div>
+            </div>
+        `;
+    });
+
+    // 5. Documents
+    docs.forEach(doc => {
+        const ext = (doc.original_filename.split('.').pop() || '').toLowerCase();
+        let icon = '📄';
+        if (['pdf'].includes(ext)) icon = '📕';
+        else if (['xls','xlsx','csv'].includes(ext)) icon = '📊';
+        else if (['ppt','pptx'].includes(ext)) icon = '📑';
+
+        out += `
+            <a href="${doc.download_url}" download class="wa-doc-card chat-doc-card">
+                <span class="wa-doc-icon doc-icon-wrap">${icon}</span>
+                <div class="wa-doc-info doc-details">
+                    <span class="wa-doc-name doc-name">${escapeHtml(doc.original_filename)}</span>
+                    <span class="wa-doc-size doc-size">${formatFileSize(doc.file_size)}</span>
+                </div>
+                <span class="wa-doc-dl doc-download-icon">⬇️</span>
+            </a>
+        `;
+    });
+
+    // 6. Stickers
+    stickers.forEach(stk => {
+        out += `<img src="${stk.url}" class="chat-sticker-img" alt="Sticker" loading="lazy">`;
+    });
+
+    out += '</div>';
+    return out;
+}
+
+function appendMessageToTimeline(msg) {
+    const container = document.getElementById('messages-container');
+    const emptyState = document.getElementById('chat-empty-state');
+    if (emptyState) emptyState.remove();
+
+    const node = createMessageNode(msg);
+    container.appendChild(node);
+    container.scrollTop = container.scrollHeight;
+}
+
+function appendSystemTimelineEvent(text) {
+    const container = document.getElementById('messages-container');
+    const row = document.createElement('div');
+    row.className = 'wa-system-pill timeline-system-pill';
+    row.textContent = `— ${text} —`;
+    container.appendChild(row);
+    container.scrollTop = container.scrollHeight;
+}
+
+/* =====================================================================
+   POLLS DIRECTLY IN CHAT TIMELINE (WHATSAPP STYLE)
+   ===================================================================== */
+async function loadInitialPolls() {
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/polls`);
+        if (!res.ok) return;
+        const polls = await res.json();
+        polls.forEach(p => {
+            renderPollCard(p, false);
+        });
+    } catch (e) {
+        console.error('Failed to load polls:', e);
+    }
+}
+
+function renderPollCard(poll, scrollIntoView = true) {
+    roomPollsMap.set(poll.id, poll);
+    const container = document.getElementById('messages-container');
+    if (!container) return;
+    const emptyState = document.getElementById('chat-empty-state');
+    if (emptyState) emptyState.remove();
+
+    const isOwnPoll = currentUser && (poll.creator_id === currentUser.id);
+    let existing = document.getElementById(`poll-card-${poll.id}`);
+    if (existing) {
+        updatePollCardDOM(existing, poll);
+        return;
+    }
+
+    const card = document.createElement('div');
+    card.id = `poll-card-${poll.id}`;
+    updatePollCardDOM(card, poll);
+    container.appendChild(card);
+    if (scrollIntoView) {
+        container.scrollTop = container.scrollHeight;
+    }
+}
+
+function updatePollCardDOM(card, poll) {
+    const isClosed = Boolean(poll.is_closed);
+    const canClose = !isClosed && currentUser && (currentUser.id === poll.creator_id || isHost);
+    const isOwnPoll = currentUser && (poll.creator_id === currentUser.id);
+
+    let optionsHtml = '';
+    const totalVotes = poll.total_votes || 0;
+    const hasVoted = Boolean(poll.user_voted_option_id);
+
+    poll.options.forEach(opt => {
+        const pct = totalVotes > 0 ? Math.round((opt.vote_count / totalVotes) * 100) : 0;
+        const isVoted = poll.user_voted_option_id === opt.id;
+
+        const radioSvg = isVoted 
+            ? `<span class="gt-poll-radio checked" aria-hidden="true">
+                 <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                   <circle cx="10" cy="10" r="9" fill="var(--gt-brand)"/>
+                   <path d="M6 10.2l2.8 2.8 5.6-5.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                 </svg>
+               </span>`
+            : `<span class="gt-poll-radio" aria-hidden="true">
+                 <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                   <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8" opacity="0.45"/>
+                 </svg>
+               </span>`;
+
+        optionsHtml += `
+            <button type="button" class="gt-poll-option-btn ${isVoted ? 'is-voted' : ''}" 
+                onclick="handleVotePollClick(${poll.id}, ${opt.id})" 
+                ${isClosed ? 'disabled' : ''}
+                title="${isClosed ? 'Poll is closed' : (isVoted ? 'Your vote (click another option to change)' : 'Click to vote')}">
+                <div class="gt-poll-progress-fill" style="width: ${pct}%;"></div>
+                <div class="gt-poll-option-inner">
+                    <div class="gt-poll-option-left">
+                        ${radioSvg}
+                        <span class="gt-poll-option-label">${escapeHtml(opt.option_text)}</span>
+                    </div>
+                    <div class="gt-poll-option-right">
+                        <span class="gt-poll-pct-badge">${pct}%</span>
+                        <span class="gt-poll-count-badge">${opt.vote_count}</span>
+                    </div>
+                </div>
+            </button>
+        `;
+    });
+
+    const statusBadge = isClosed 
+        ? `<span class="gt-poll-badge badge-closed">🔒 Closed</span>`
+        : `<span class="gt-poll-badge badge-live">📊 Live Poll</span>`;
+
+    const voteHint = isClosed
+        ? 'Final results'
+        : (hasVoted ? 'Tap option to change vote' : 'Tap any option to vote');
+
+    card.className = `gt-poll-card timeline-poll-card ${isOwnPoll ? 'poll-outgoing' : 'poll-incoming'}`;
+    card.innerHTML = `
+        <div class="gt-poll-top-bar">
+            <div class="gt-poll-author-wrap">
+                <span class="gt-poll-creator-tag">@${escapeHtml(poll.creator_username || 'Host')}</span>
+                ${isOwnPoll ? '<span class="gt-geo-badge badge-you">YOU</span>' : ''}
+            </div>
+            ${statusBadge}
+        </div>
+        <h4 class="gt-poll-question-text">${escapeHtml(poll.question)}</h4>
+        <div class="gt-poll-options-box">${optionsHtml}</div>
+        <div class="gt-poll-meta-footer">
+            <div class="gt-poll-stats-group">
+                <span class="gt-poll-vote-total">👥 ${totalVotes} vote${totalVotes === 1 ? '' : 's'}</span>
+                <span class="gt-poll-dot-sep">•</span>
+                <span class="gt-poll-hint-text">${voteHint}</span>
+            </div>
+            ${canClose ? `<button type="button" class="gt-poll-close-trigger" onclick="handleClosePollClick(${poll.id})">Close Poll</button>` : ''}
+        </div>
+    `;
+}
+
+async function handleVotePollClick(pollId, optionId) {
+    try {
+        const res = await apiRequest(`/api/polls/${pollId}/vote`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ option_id: optionId })
+        });
+
+        if (res.ok) {
+            const updated = await res.json();
+            renderPollCard(updated, false);
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not record vote.');
+        }
+    } catch (e) {
+        showChatAlert('Network error voting on poll.');
+    }
+}
+
+async function handleClosePollClick(pollId) {
+    const confirmed = await showConfirmDialog({
+        title: 'Close This Poll?',
+        message: 'Closing this poll will prevent further votes. Existing vote tallies will remain visible.',
+        icon: '📊',
+        confirmText: 'Close Poll',
+        cancelText: 'Cancel',
+        isDestructive: false
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await apiRequest(`/api/polls/${pollId}/close`, { method: 'POST' });
+        if (res.ok) {
+            const closed = await res.json();
+            renderPollCard(closed, false);
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not close poll.');
+        }
+    } catch (e) {
+        showChatAlert('Error closing poll.');
+    }
+}
+
+function updatePollVoteData(pollId, totalVotes, options) {
+    const poll = roomPollsMap.get(pollId);
+    if (!poll) return;
+    poll.total_votes = totalVotes;
+    poll.options = options;
+    const card = document.getElementById(`poll-card-${pollId}`);
+    if (card) {
+        updatePollCardDOM(card, poll);
+    }
+}
+
+function markPollAsClosed(pollId) {
+    const poll = roomPollsMap.get(pollId);
+    if (!poll) return;
+    poll.is_closed = true;
+    const card = document.getElementById(`poll-card-${pollId}`);
+    if (card) {
+        updatePollCardDOM(card, poll);
+    }
+}
+
+/* =====================================================================
+   INLINE POLL CREATOR
+   ===================================================================== */
+function openPollDrawer() {
+    closeAllTrays();
+    document.getElementById('inline-poll-drawer').style.display = 'block';
+    document.getElementById('inline-poll-question').focus();
+}
+
+function closePollDrawer() {
+    document.getElementById('inline-poll-drawer').style.display = 'none';
+}
+
+function addPollOption() {
+    const container = document.getElementById('inline-poll-options');
+    const count = container.querySelectorAll('.poll-option-input').length + 1;
+    if (count > 6) {
+        showChatAlert('Maximum 6 options allowed per poll.');
+        return;
+    }
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'poll-input poll-option-input';
+    input.placeholder = `Option ${count}`;
+    input.maxLength = 100;
+    input.required = true;
+    input.autocomplete = 'off';
+    container.appendChild(input);
+}
+
+async function handleInlineCreatePoll(e) {
+    e.preventDefault();
+    const qInput = document.getElementById('inline-poll-question');
+    const optInputs = document.querySelectorAll('.poll-option-input');
+    const question = qInput.value.trim();
+    const options = Array.from(optInputs).map(i => i.value.trim()).filter(Boolean);
+
+    if (question.length < 5) {
+        showChatAlert('Poll question must be at least 5 characters.');
+        qInput.focus();
+        return;
+    }
+
+    if (options.length < 2) {
+        showChatAlert('A poll requires at least two options.');
+        return;
+    }
+
+    const seen = new Set();
+    for (const opt of options) {
+        const lower = opt.toLowerCase();
+        if (seen.has(lower)) {
+            showChatAlert(`Duplicate poll option: "${opt}". Each option must be distinct.`);
+            return;
+        }
+        seen.add(lower);
+    }
+
+    const submitBtn = document.getElementById('btn-submit-poll');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Publishing...';
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/polls`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question, options })
+        });
+
+        if (res.ok) {
+            const newPoll = await res.json();
+            renderPollCard(newPoll, true);
+            qInput.value = '';
+            // Reset option inputs back to two empty inputs
+            const optContainer = document.getElementById('inline-poll-options');
+            if (optContainer) {
+                optContainer.innerHTML = `
+                    <input type="text" class="poll-input poll-option-input" placeholder="Option 1" maxlength="100" required autocomplete="off">
+                    <input type="text" class="poll-input poll-option-input" placeholder="Option 2" maxlength="100" required autocomplete="off">
+                `;
+            }
+            closePollDrawer();
+        } else {
+            const err = await res.json();
+            let msg = 'Failed to create poll.';
+            if (typeof err.detail === 'string') {
+                msg = err.detail;
+            } else if (Array.isArray(err.detail)) {
+                msg = err.detail.map(d => d.msg ? `${d.loc ? d.loc.slice(-1)[0] + ': ' : ''}${d.msg}` : JSON.stringify(d)).join(', ');
+            }
+            showChatAlert(msg);
+        }
+    } catch (e) {
+        showChatAlert('Network error creating poll.');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Publish Poll';
+    }
+}
+
+/* =====================================================================
+   UNIFIED COMPOSER, SEND & MICROPHONE ACTIONS
+   ===================================================================== */
+function setupTextareaAutoResize() {
+    const textarea = document.getElementById('chat-input');
+    if (!textarea) return;
+
+    textarea.style.overflowY = 'hidden';
+
+    textarea.addEventListener('input', () => {
+        textarea.style.height = 'auto';
+        const scrollH = textarea.scrollHeight;
+        if (scrollH > 130) {
+            textarea.style.height = '130px';
+            textarea.style.overflowY = 'auto';
+        } else {
+            textarea.style.height = Math.max(40, scrollH) + 'px';
+            textarea.style.overflowY = 'hidden';
+        }
+    });
+
+    textarea.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitChatMessage();
+        }
+    });
+}
+
+function handleInputStateChange() {
+    const input = document.getElementById('chat-input');
+    const actionBtn = document.getElementById('btn-composer-action');
+    if (!actionBtn) return;
+    const hasText = input && input.value.trim().length > 0;
+    const hasFiles = pendingFiles && pendingFiles.length > 0;
+
+    if (hasText || hasFiles) {
+        actionBtn.classList.add('active');
+        actionBtn.title = 'Send message (Enter)';
+    } else {
+        actionBtn.classList.remove('active');
+        actionBtn.title = 'Send message';
+    }
+}
+
+function handleComposerActionClick(e) {
+    if (e) e.preventDefault();
+    submitChatMessage();
+}
+
+// Reply-to state
+let currentReplyTarget = null;
+
+function initiateReply(msgId, username, snippet) {
+    currentReplyTarget = { id: msgId, username, snippet };
+    const banner = document.getElementById('composer-reply-banner');
+    document.getElementById('reply-to-user').textContent = `@${username}`;
+    document.getElementById('reply-to-snippet').textContent = snippet;
+    banner.style.display = 'flex';
+    document.getElementById('chat-input').focus();
+}
+
+function cancelReply() {
+    currentReplyTarget = null;
+    const banner = document.getElementById('composer-reply-banner');
+    if (banner) banner.style.display = 'none';
+}
+
+function openRoomDetailsDrawer() {
+    closeRoomInfoMenu();
+    const drawer = document.getElementById('room-details-drawer');
+    const backdrop = document.getElementById('room-details-backdrop');
+    if (!drawer) return;
+
+    if (roomData) {
+        document.getElementById('drawer-room-title').textContent = roomData.name || 'Discussion Zone';
+        document.getElementById('drawer-category-pill').textContent = (roomData.category || 'General').toUpperCase();
+        document.getElementById('drawer-desc').textContent = roomData.description || 'No description provided for this zone.';
+        if (roomData.center_latitude && roomData.center_longitude) {
+            document.getElementById('drawer-coords').textContent = `${roomData.center_latitude.toFixed(4)}, ${roomData.center_longitude.toFixed(4)}`;
+        }
+        document.getElementById('drawer-radius').textContent = `${roomData.radius_meters}m`;
+        document.getElementById('drawer-host').textContent = `@${roomData.creator_username || 'Host'}`;
+        
+        const remainingEl = document.getElementById('chat-time-remaining');
+        if (remainingEl) {
+            document.getElementById('drawer-remaining').textContent = remainingEl.textContent.replace('⏳', '').trim();
+        }
+
+        if (isHost) {
+            const modBtn = document.getElementById('drawer-mod-btn');
+            const closeBtn = document.getElementById('drawer-close-btn');
+            if (modBtn) modBtn.style.display = 'flex';
+            if (closeBtn) closeBtn.style.display = 'flex';
+        }
+    }
+
+    drawer.classList.add('open');
+    if (backdrop) backdrop.classList.add('open');
+    loadRoomParticipants();
+}
+
+async function loadRoomParticipants() {
+    const listEl = document.getElementById('drawer-participants-list');
+    const badgeEl = document.getElementById('drawer-online-badge');
+    if (!listEl) return;
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/participants`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (badgeEl) {
+            badgeEl.textContent = data.count !== undefined ? data.count : data.participants.length;
+        }
+
+        if (!data.participants || !data.participants.length) {
+            listEl.innerHTML = '<div style="font-size:0.82rem;color:var(--gt-text-muted);text-align:center;padding:12px;">No active members found.</div>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        data.participants.forEach(p => {
+            const chip = document.createElement('div');
+            chip.className = 'participant-chip';
+
+            let avatarHtml = '👤';
+            if (p.avatar) {
+                if (p.avatar.startsWith('custom_avatar_')) {
+                    avatarHtml = `<img src="/api/profiles/avatars/${encodeURIComponent(p.avatar)}" alt="${escapeHtml(p.username)}">`;
+                } else {
+                    const map = { "preset_1.png": "🚀", "preset_2.png": "🦊", "preset_3.png": "⚡", "preset_4.png": "☕", "preset_5.png": "🎓", "preset_6.png": "🌌" };
+                    avatarHtml = map[p.avatar] || '👤';
+                }
+            }
+
+            let actionsHtml = '';
+            if (!p.is_self) {
+                actionsHtml += '<div class="participant-chip-actions">';
+                if (isHost && !p.is_host) {
+                    if (p.is_restricted) {
+                        actionsHtml += '<span class="participant-badge restricted">🛑 Restricted</span>';
+                    } else {
+                        actionsHtml += `<button type="button" class="btn-chip-action restrict-btn" onclick="handleQuickRestrict(${p.user_id}, '${escapeHtml(p.username)}')" title="Restrict attendee for 15 minutes">🛡️ Restrict (15m)</button>`;
+                    }
+                }
+                actionsHtml += `<button type="button" class="btn-chip-action" onclick="openReportModal(${p.user_id}, null, '${escapeHtml(p.username)}')" title="Report this user">🚩 Report</button>`;
+                actionsHtml += '</div>';
+            }
+
+            chip.innerHTML = `
+                <div class="participant-chip-left">
+                    <div class="participant-chip-avatar">${avatarHtml}</div>
+                    <div class="participant-chip-info">
+                        <div class="participant-chip-name">
+                            <span>@${escapeHtml(p.username)}</span>
+                            ${p.is_host ? '<span class="participant-badge host">HOST</span>' : ''}
+                            ${p.is_self ? '<span class="participant-badge you">YOU</span>' : ''}
+                            ${p.is_restricted ? '<span class="participant-badge restricted">🛑 RESTRICTED</span>' : ''}
+                        </div>
+                        <div class="participant-chip-meta">
+                            ${p.is_in_zone ? '🟢 In Zone' : '🟡 Outside Zone'}${p.distance_meters !== null ? ` • ${Math.round(p.distance_meters)}m away` : ''}
+                        </div>
+                    </div>
+                </div>
+                ${actionsHtml}
+            `;
+            listEl.appendChild(chip);
+        });
+    } catch (e) {
+        console.error('Failed to load room participants:', e);
+    }
+}
+
+function closeRoomDetailsDrawer() {
+    const drawer = document.getElementById('room-details-drawer');
+    const backdrop = document.getElementById('room-details-backdrop');
+    if (drawer) drawer.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('open');
+}
+
+async function submitChatMessage() {
+    hideChatAlert();
+    if (isUserRestricted) {
+        showChatAlert('⚠️ You are currently in read-only mode and cannot send messages.');
+        return;
+    }
+    const input = document.getElementById('chat-input');
+    let content = input.value.trim();
+
+    if (!content && !pendingFiles.length) {
+        return;
+    }
+
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        showChatAlert('Not connected to discussion server. Reconnecting...');
+        initWebSocket();
+        return;
+    }
+
+    // Attach reply reference to content if active
+    if (currentReplyTarget) {
+        content = `> @${currentReplyTarget.username}: ${currentReplyTarget.snippet}\n\n${content}`;
+        cancelReply();
+    }
+
+    const actionBtn = document.getElementById('btn-composer-action');
+    actionBtn.disabled = true;
+
+    try {
+        let attachmentIds = [];
+        if (pendingFiles.length > 0) {
+            attachmentIds = await uploadPendingAttachments();
+        }
+
+        socket.send(JSON.stringify({
+            content: content,
+            attachment_ids: attachmentIds
+        }));
+
+        // Reset composer
+        input.value = '';
+        input.style.height = 'auto';
+        input.style.overflowY = 'hidden';
+        pendingFiles = [];
+        renderPendingTray();
+        closeAllTrays();
+        handleInputStateChange();
+
+    } catch (err) {
+        showChatAlert(err.message || 'Failed to send message.');
+    } finally {
+        actionBtn.disabled = false;
+    }
+}
+
+/* =====================================================================
+   ATTACHMENTS & MEDIA UPLOAD
+   ===================================================================== */
+function toggleAttachmentMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('attachment-menu');
+    const isShown = menu.style.display === 'block';
+    closeAllTrays();
+    if (!isShown) menu.style.display = 'block';
+}
+
+function selectAttachmentType(acceptTypes) {
+    const input = document.getElementById('media-file-input');
+    input.accept = acceptTypes;
+    input.click();
+    closeAllTrays();
+}
+
+function openCameraCapture() {
+    const camInput = document.getElementById('camera-file-input');
+    camInput.click();
+    closeAllTrays();
+}
+
+function handleFilesSelected(event) {
+    const files = Array.from(event.target.files);
+    if (!files.length) return;
+
+    if (pendingFiles.length + files.length > 5) {
+        showChatAlert('Maximum 5 attachments allowed per message.');
+        event.target.value = '';
+        return;
+    }
+
+    files.forEach(f => pendingFiles.push(f));
+    event.target.value = '';
+    renderPendingTray();
+    handleInputStateChange();
+}
+
+function renderPendingTray() {
+    const tray = document.getElementById('pending-tray');
+    if (!pendingFiles.length) {
+        tray.style.display = 'none';
+        tray.innerHTML = '';
+        return;
+    }
+
+    tray.style.display = 'flex';
+    tray.innerHTML = '';
+
+    pendingFiles.forEach((f, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'pending-chip';
+        chip.innerHTML = `
+            <span class="pending-chip-icon">📎</span>
+            <span class="pending-chip-name">${escapeHtml(f.name)}</span>
+            <span class="pending-chip-size">${formatFileSize(f.size)}</span>
+            <button type="button" class="pending-chip-remove" onclick="removePendingFile(${idx})" title="Remove">✕</button>
+        `;
+        tray.appendChild(chip);
+    });
+}
+
+function removePendingFile(idx) {
+    pendingFiles.splice(idx, 1);
+    renderPendingTray();
+    handleInputStateChange();
+}
+
+async function uploadPendingAttachments() {
+    if (!pendingFiles.length) return [];
+
+    const formData = new FormData();
+    pendingFiles.forEach(file => {
+        formData.append('files', file);
+    });
+
+    const res = await apiRequest(`/api/rooms/${roomId}/attachments`, {
+        method: 'POST',
+        body: formData
+    });
+
+    if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Attachment upload failed.');
+    }
+
+    const data = await res.json();
+    return data.attachments.map(a => a.id);
+}
+
+/* =====================================================================
+   AUDIO ATTACHMENT PLAYBACK
+   ===================================================================== */
+// Live microphone recording removed per user request.
+function discardVoiceRecording() {}
+
+// Voice Note Player Interaction
+let currentPlayingVoiceAudio = null;
+
+function togglePlayVoice(btn, url, fallbackDuration) {
+    const card = btn.closest('.chat-voice-card');
+    const audio = card.querySelector('.hidden-voice-audio');
+    const fill = card.querySelector('.voice-track-fill');
+    const timeDisplay = card.querySelector('.voice-current-time');
+
+    if (!audio) return;
+
+    if (currentPlayingVoiceAudio && currentPlayingVoiceAudio !== audio) {
+        try {
+            if (currentPlayingVoiceAudio._playPromise) {
+                currentPlayingVoiceAudio._playPromise.then(() => {
+                    currentPlayingVoiceAudio.pause();
+                }).catch(() => {});
+            } else {
+                currentPlayingVoiceAudio.pause();
+            }
+        } catch (e) {}
+        const prevCard = currentPlayingVoiceAudio.closest('.chat-voice-card');
+        if (prevCard) {
+            const prevBtn = prevCard.querySelector('.voice-card-play-btn');
+            if (prevBtn) prevBtn.textContent = '▶';
+        }
+    }
+
+    if (audio.paused) {
+        currentPlayingVoiceAudio = audio;
+        audio._playPromise = audio.play();
+        if (audio._playPromise !== undefined) {
+            audio._playPromise.then(() => {
+                btn.textContent = '❚❚';
+            }).catch(e => {
+                if (e.name !== 'AbortError') {
+                    console.error('Audio playback error:', e);
+                }
+                btn.textContent = '▶';
+            });
+        }
+
+        audio.ontimeupdate = () => {
+            const dur = (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) 
+                ? audio.duration 
+                : (fallbackDuration || 1);
+            const pct = Math.min(100, Math.max(0, (audio.currentTime / dur) * 100));
+            if (fill) fill.style.width = `${pct}%`;
+            if (timeDisplay) timeDisplay.textContent = formatDuration(audio.currentTime);
+        };
+
+        audio.onended = () => {
+            btn.textContent = '▶';
+            if (fill) fill.style.width = '0%';
+            if (timeDisplay) timeDisplay.textContent = '0:00';
+            currentPlayingVoiceAudio = null;
+        };
+
+        audio.onerror = (e) => {
+            console.error('Voice playback error:', e);
+            btn.textContent = '▶';
+            currentPlayingVoiceAudio = null;
+        };
+    } else {
+        if (audio._playPromise !== undefined) {
+            audio._playPromise.then(() => {
+                audio.pause();
+                btn.textContent = '▶';
+            }).catch(() => {
+                btn.textContent = '▶';
+            });
+        } else {
+            audio.pause();
+            btn.textContent = '▶';
+        }
+    }
+}
+
+function seekVoiceTrack(event, slider) {
+    const card = slider.closest('.chat-voice-card');
+    const audio = card.querySelector('.hidden-voice-audio');
+    const rect = slider.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const pct = Math.max(0, Math.min(1, clickX / rect.width));
+
+    const total = audio.duration && !isNaN(audio.duration) && isFinite(audio.duration) ? audio.duration : 1;
+    audio.currentTime = total * pct;
+    card.querySelector('.voice-track-fill').style.width = `${pct * 100}%`;
+}
+
+function formatDuration(sec) {
+    const s = Math.round(sec);
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+/* =====================================================================
+   EMOJI PICKER
+   ===================================================================== */
+function initEmojiPicker() {
+    switchEmojiCat('smileys');
+}
+
+function toggleEmojiPicker(e) {
+    if (e) e.stopPropagation();
+    const tray = document.getElementById('emoji-picker-tray');
+    const isShown = tray.style.display === 'flex';
+    closeAllTrays();
+    if (!isShown) {
+        tray.style.display = 'flex';
+        document.getElementById('emoji-search-input').focus();
+    }
+}
+
+function switchEmojiCat(catKey, btn) {
+    if (btn) {
+        document.querySelectorAll('#emoji-picker-tray .picker-cat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    const grid = document.getElementById('emoji-grid');
+    grid.innerHTML = '';
+
+    let list = [];
+    if (catKey === 'recent') {
+        try { list = JSON.parse(localStorage.getItem('zt_recent_emojis') || '[]'); } catch (e) { list = []; }
+        if (!list.length) {
+            grid.innerHTML = '<div style="grid-column: span 7; text-align: center; color: var(--text-muted); font-size: 0.8rem; padding: 1rem;">No recent emojis</div>';
+            return;
+        }
+    } else {
+        list = emojiCatalog[catKey] || [];
+    }
+
+    list.forEach(emoji => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'picker-emoji-btn';
+        item.textContent = emoji;
+        item.onclick = () => insertEmoji(emoji);
+        grid.appendChild(item);
+    });
+}
+
+function filterEmojis(e) {
+    const q = e.target.value.toLowerCase().trim();
+    const grid = document.getElementById('emoji-grid');
+    grid.innerHTML = '';
+
+    if (!q) {
+        switchEmojiCat('smileys');
+        return;
+    }
+
+    let all = [];
+    Object.values(emojiCatalog).forEach(arr => all.push(...arr));
+    all.slice(0, 49).forEach(emoji => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'picker-emoji-btn';
+        item.textContent = emoji;
+        item.onclick = () => insertEmoji(emoji);
+        grid.appendChild(item);
+    });
+}
+
+function insertEmoji(emoji) {
+    const input = document.getElementById('chat-input');
+    const start = input.selectionStart || input.value.length;
+    const end = input.selectionEnd || input.value.length;
+    input.value = input.value.substring(0, start) + emoji + input.value.substring(end);
+    input.selectionStart = input.selectionEnd = start + emoji.length;
+    input.focus();
+    handleInputStateChange();
+
+    try {
+        let recents = JSON.parse(localStorage.getItem('zt_recent_emojis') || '[]');
+        recents = [emoji, ...recents.filter(e => e !== emoji)].slice(0, 28);
+        localStorage.setItem('zt_recent_emojis', JSON.stringify(recents));
+    } catch (e) {}
+}
+
+/* =====================================================================
+   STICKER PICKER
+   ===================================================================== */
+function initStickerPicker() {
+    switchStickerPack('reactions');
+}
+
+function toggleStickerPicker(e) {
+    if (e) e.stopPropagation();
+    const tray = document.getElementById('sticker-picker-tray');
+    const isShown = tray.style.display === 'flex';
+    closeAllTrays();
+    if (!isShown) tray.style.display = 'flex';
+}
+
+function switchStickerPack(packKey, btn) {
+    if (btn) {
+        document.querySelectorAll('#sticker-picker-tray .picker-cat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    const grid = document.getElementById('sticker-grid');
+    grid.innerHTML = '';
+    const list = stickerCatalog[packKey] || [];
+
+    list.forEach(stk => {
+        const item = document.createElement('div');
+        item.className = 'sticker-thumb-btn';
+        item.title = stk.name;
+        item.innerHTML = `<img src="${stk.url}" alt="${stk.name}">`;
+        item.onclick = () => sendSticker(stk.url, stk.name);
+        grid.appendChild(item);
+    });
+}
+
+function filterStickers(e) {
+    const q = (e.target.value || '').toLowerCase().trim();
+    const grid = document.getElementById('sticker-grid');
+    grid.innerHTML = '';
+
+    let all = [];
+    Object.values(stickerCatalog).forEach(arr => all.push(...arr));
+
+    const filtered = q ? all.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)) : (stickerCatalog['reactions'] || []);
+
+    filtered.forEach(stk => {
+        const item = document.createElement('div');
+        item.className = 'sticker-thumb-btn';
+        item.title = stk.name;
+        item.innerHTML = `<img src="${stk.url}" alt="${stk.name}">`;
+        item.onclick = () => sendSticker(stk.url, stk.name);
+        grid.appendChild(item);
+    });
+}
+
+async function sendSticker(stickerUrl, stickerName) {
+    closeAllTrays();
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        showChatAlert('Not connected to discussion server.');
+        return;
+    }
+
+    socket.send(JSON.stringify({
+        content: `[sticker:${stickerUrl}]`,
+        attachment_ids: []
+    }));
+}
+
+/* =====================================================================
+   MESSAGE REACTIONS (WHATSAPP STYLE)
+   ===================================================================== */
+let activeReactionMessageId = null;
+
+function openReactionPicker(event, messageId) {
+    if (event) event.stopPropagation();
+    closeAllTrays();
+    activeReactionMessageId = messageId;
+    const picker = document.getElementById('floating-reaction-picker');
+    if (!picker) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const pickerWidth = 320;
+    let left = rect.left - (pickerWidth / 2) + (rect.width / 2);
+    left = Math.max(10, Math.min(window.innerWidth - pickerWidth - 10, left));
+    let top = rect.top - 50;
+    if (top < 10) {
+        top = rect.bottom + 8;
+    }
+
+    picker.style.left = `${left}px`;
+    picker.style.top = `${top}px`;
+    picker.style.display = 'flex';
+}
+
+function closeReactionPicker() {
+    const picker = document.getElementById('floating-reaction-picker');
+    if (picker) picker.style.display = 'none';
+    activeReactionMessageId = null;
+}
+
+async function selectQuickReaction(emoji) {
+    if (!activeReactionMessageId) return;
+    const msgId = activeReactionMessageId;
+    closeReactionPicker();
+    await handleReactionClick(msgId, emoji);
+}
+
+async function handleReactionClick(messageId, emoji) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+            type: 'reaction',
+            message_id: messageId,
+            emoji: emoji
+        }));
+    } else {
+        try {
+            const res = await apiRequest(`/api/messages/${messageId}/reactions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ emoji: emoji })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                updateMessageReactionsDOM(messageId, data.reactions);
+            }
+        } catch (e) {
+            console.error('Reaction request error:', e);
+        }
+    }
+}
+
+function updateMessageReactionsDOM(messageId, reactions) {
+    const container = document.getElementById(`msg-reactions-${messageId}`);
+    if (container) {
+        container.innerHTML = renderReactionsHtml(reactions, messageId);
+    }
+}
+
+/* =====================================================================
+   CONTEXT MENU & MODERATION
+   ===================================================================== */
+function openMessageContextMenu(event, messageId, authorUserId) {
+    event.stopPropagation();
+    closeAllTrays();
+
+    const menu = document.getElementById('message-context-menu');
+    const isSelf = currentUser && (currentUser.id === authorUserId);
+    const canDelete = isSelf || isHost;
+
+    const deleteBtn = document.getElementById('ctx-delete-btn');
+    const restrictBtn = document.getElementById('ctx-restrict-btn');
+    const reportBtn = document.getElementById('ctx-report-btn');
+    const blockBtn = document.getElementById('ctx-block-btn');
+
+    deleteBtn.style.display = canDelete ? 'block' : 'none';
+    deleteBtn.onclick = () => handleDeleteMessage(messageId);
+
+    if (restrictBtn) {
+        restrictBtn.style.display = (isHost && !isSelf) ? 'block' : 'none';
+        restrictBtn.onclick = () => {
+            closeMessageContextMenu();
+            handleQuickRestrict(authorUserId);
+        };
+    }
+
+    reportBtn.style.display = !isSelf ? 'block' : 'none';
+    reportBtn.onclick = () => openReportModal(authorUserId, messageId);
+
+    blockBtn.style.display = !isSelf ? 'block' : 'none';
+    blockBtn.onclick = () => handleBlockUser(authorUserId);
+
+    // Position menu near the click target
+    const x = Math.min(window.innerWidth - 180, event.clientX - 140);
+    const y = Math.min(window.innerHeight - 150, event.clientY + 10);
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    menu.style.display = 'flex';
+}
+
+function closeMessageContextMenu() {
+    const menu = document.getElementById('message-context-menu');
+    if (menu) menu.style.display = 'none';
+}
+
+async function handleDeleteMessage(messageId) {
+    closeMessageContextMenu();
+    const confirmed = await showConfirmDialog({
+        title: 'Delete Message?',
+        message: 'This message will be removed from the discussion timeline for everyone in this zone.',
+        icon: '🗑️',
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await apiRequest(`/api/messages/${messageId}`, { method: 'DELETE' });
+        if (res.ok) {
+            const el = document.getElementById(`msg-row-${messageId}`);
+            if (el) el.remove();
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not delete message.');
+        }
+    } catch (e) {
+        showChatAlert('Error deleting message.');
+    }
+}
+
+async function handleBlockUser(targetUserId) {
+    closeMessageContextMenu();
+    const confirmed = await showConfirmDialog({
+        title: 'Block User?',
+        message: 'Their messages, attachments, and polls will be completely hidden from your discussion view.',
+        icon: '🚫',
+        confirmText: 'Block User',
+        cancelText: 'Cancel',
+        isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await apiRequest('/api/moderation/blocks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ blocked_id: targetUserId, room_id: roomId })
+        });
+        if (res.ok) {
+            showChatAlert('User blocked successfully.', 'success');
+            // Remove their messages from timeline
+            document.querySelectorAll('.chat-message-row').forEach(row => {
+                if (row.innerHTML.includes(`openMessageContextMenu(event, `) && row.innerHTML.includes(`, ${targetUserId})`)) {
+                    row.remove();
+                }
+            });
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not block user.');
+        }
+    } catch (e) {
+        showChatAlert('Error blocking user.');
+    }
+}
+
+function openReportModal(userId, messageId = null, username = null) {
+    closeMessageContextMenu();
+    closeAllTrays();
+    reportTarget = { userId, messageId };
+    const descEl = document.getElementById('report-modal-target-desc');
+    if (descEl) {
+        descEl.textContent = username ? `Reporting @${username}. Help keep this discussion zone safe.` : 'Help keep this discussion zone safe and welcoming.';
+    }
+    document.getElementById('report-modal').style.display = 'flex';
+}
+
+function closeReportModal() {
+    document.getElementById('report-modal').style.display = 'none';
+    document.getElementById('report-explanation').value = '';
+}
+
+async function submitReport() {
+    const reason = document.getElementById('report-reason-select').value;
+    const explanation = document.getElementById('report-explanation').value.trim();
+
+    if (!reportTarget || !reportTarget.userId) {
+        showChatAlert('No target user selected to report.');
+        return;
+    }
+
+    try {
+        const res = await apiRequest(`/api/rooms/${roomId}/reports`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                reported_user_id: reportTarget.userId,
+                room_id: roomId,
+                message_id: reportTarget.messageId,
+                reason_category: reason,
+                explanation: explanation || null
+            })
+        });
+
+        if (res.ok) {
+            closeReportModal();
+            showChatAlert('Report submitted for moderator review. Thank you.', 'success');
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not submit report.');
+        }
+    } catch (e) {
+        showChatAlert('Network error submitting report.');
+    }
+}
+
+function openModerationModal() {
+    closeRoomInfoMenu();
+    document.getElementById('moderation-modal').style.display = 'flex';
+    loadModeratorReports();
+}
+
+function closeModerationModal() {
+    document.getElementById('moderation-modal').style.display = 'none';
+}
+
+async function loadModeratorReports() {
+    try {
+        const res = await apiRequest(`/api/moderation/rooms/${roomId}/reports`);
+        const container = document.getElementById('mod-reports-container');
+        if (!res.ok) {
+            container.innerHTML = '<p style="color:var(--gt-danger); text-align:center;">Could not load reports.</p>';
+            return;
+        }
+        const reports = await res.json();
+        if (!reports.length) {
+            container.innerHTML = '<div style="text-align:center; color:var(--gt-text-secondary); padding:2rem;">No pending reports for this room. Clean discussion! 🎉</div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        reports.forEach(r => {
+            const item = document.createElement('div');
+            item.className = 'mod-report-card';
+            const isPending = (r.status === 'PENDING');
+            item.innerHTML = `
+                <div class="mod-report-header">
+                    <strong>Report #${r.id} — ${r.reason_category}</strong>
+                    <span class="status-badge-${r.status.toLowerCase()}">${r.status}</span>
+                </div>
+                <div class="mod-report-meta">
+                    Target: <strong>@${escapeHtml(r.reported_username)}</strong> | Reporter: ${r.reporter_username ? '@' + escapeHtml(r.reporter_username) : 'Anonymous'}
+                </div>
+                ${r.explanation ? `<div class="mod-report-quote">"${escapeHtml(r.explanation)}"</div>` : ''}
+                <div class="mod-report-actions">
+                    ${isPending ? `
+                        <button type="button" class="btn btn-danger btn-sm" onclick="handleQuickRestrict(${r.reported_user_id}, '${escapeHtml(r.reported_username)}')">Restrict 15m</button>
+                    ` : `
+                        <span class="mod-report-resolved-badge">✓ Punished (${escapeHtml(r.status)})</span>
+                    `}
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    } catch (e) {
+        console.error('Error loading reports:', e);
+    }
+}
+
+async function handleQuickRestrict(userId, username = 'this user') {
+    const reason = await showConfirmDialog({
+        title: `Restrict @${username} (15m)`,
+        message: `Place @${username} in 15-minute read-only mode. They will not be able to send messages, voice notes, media, or polls.`,
+        icon: '🛡️',
+        confirmText: 'Restrict for 15 Min',
+        cancelText: 'Cancel',
+        isDestructive: true,
+        showInput: true,
+        inputPlaceholder: 'Reason for restriction (e.g. spam, abusive language)...',
+        inputDefault: 'Violating room guidelines'
+    });
+    if (!reason) return; // user cancelled
+
+    const finalReason = (typeof reason === 'string' && reason.trim()) ? reason.trim() : 'Violating room guidelines';
+
+    try {
+        const res = await apiRequest('/api/moderation/restrictions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: userId,
+                room_id: roomId,
+                restriction_type: 'READ_ONLY',
+                reason: finalReason,
+                duration_minutes: 15
+            })
+        });
+        if (res.ok) {
+            showChatAlert(`@${username} restricted for 15 minutes.`, 'success');
+            if (typeof loadModeratorReports === 'function') loadModeratorReports();
+            if (typeof loadRoomParticipants === 'function') loadRoomParticipants();
+        } else {
+            const err = await res.json();
+            showChatAlert(err.detail || 'Could not apply restriction.');
+        }
+    } catch (e) {
+        showChatAlert('Error applying restriction.');
+    }
+}
+
+/* =====================================================================
+   READ-ONLY RESTRICTION & COUNTDOWN (15 MINUTES)
+   ===================================================================== */
+let isUserRestricted = false;
+let restrictionCountdownInterval = null;
+
+function openRestrictionDetailsModal() {
+    const modal = document.getElementById('restriction-details-modal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeRestrictionDetailsModal(e) {
+    if (e && e.target && e.target.id !== 'restriction-details-modal' && !e.target.classList.contains('btn-close-sm') && !e.target.closest('button')) {
+        return;
+    }
+    const modal = document.getElementById('restriction-details-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function activateReadOnlyMode({ reason = 'Violating room guidelines', expiresAt = null, durationMinutes = 15 }) {
+    isUserRestricted = true;
+
+    let expiryDate = expiresAt ? (parseUtcDate(expiresAt) || new Date(expiresAt)) : new Date(Date.now() + durationMinutes * 60 * 1000);
+    const remainingMs = expiryDate.getTime() - Date.now();
+
+    if (remainingMs <= 0) {
+        deactivateReadOnlyMode();
+        return;
+    }
+
+    const banner = document.getElementById('restriction-banner');
+    const reasonEl = document.getElementById('restriction-reason-display');
+    const timerEl = document.getElementById('restriction-timer');
+    const modalTimerEl = document.getElementById('restriction-modal-timer');
+
+    if (reasonEl) {
+        reasonEl.textContent = `"${reason || 'Violating room guidelines'}"`;
+    }
+    if (banner) {
+        banner.style.display = 'flex';
+    }
+
+    // Mark composer container as restricted & disable inputs & controls
+    const composerBar = document.getElementById('chat-composer-bar');
+    if (composerBar) {
+        composerBar.classList.add('is-restricted');
+    }
+    const input = document.getElementById('chat-input');
+    const plusBtn = document.getElementById('btn-plus-attach');
+    const emojiBtn = document.getElementById('btn-emoji');
+    const sendBtn = document.getElementById('btn-composer-action');
+
+    if (input) {
+        input.disabled = true;
+        input.placeholder = '🔒 Read-only mode active (see countdown above)';
+    }
+    if (plusBtn) plusBtn.disabled = true;
+    if (emojiBtn) emojiBtn.disabled = true;
+    if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.style.opacity = '0.35';
+    }
+
+    closeAllTrays();
+
+    if (restrictionCountdownInterval) clearInterval(restrictionCountdownInterval);
+
+    function updateTimer() {
+        const diff = expiryDate.getTime() - Date.now();
+        if (diff <= 0) {
+            clearInterval(restrictionCountdownInterval);
+            restrictionCountdownInterval = null;
+            deactivateReadOnlyMode();
+            return;
+        }
+
+        const mins = Math.floor(diff / 60000);
+        const secs = Math.floor((diff % 60000) / 1000);
+        const formatted = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        if (timerEl) {
+            timerEl.textContent = formatted;
+        }
+        if (modalTimerEl) {
+            modalTimerEl.textContent = formatted;
+        }
+    }
+
+    updateTimer();
+    restrictionCountdownInterval = setInterval(updateTimer, 1000);
+}
+
+function deactivateReadOnlyMode() {
+    isUserRestricted = false;
+    if (restrictionCountdownInterval) {
+        clearInterval(restrictionCountdownInterval);
+        restrictionCountdownInterval = null;
+    }
+
+    const timerEl = document.getElementById('restriction-timer');
+    if (timerEl) timerEl.textContent = '00:00';
+    const modalTimerEl = document.getElementById('restriction-modal-timer');
+    if (modalTimerEl) modalTimerEl.textContent = '00:00';
+
+    const banner = document.getElementById('restriction-banner');
+    const modal = document.getElementById('restriction-details-modal');
+    if (modal) modal.style.display = 'none';
+
+    // Re-enable composer inputs & controls
+    const composerBar = document.getElementById('chat-composer-bar');
+    if (composerBar) {
+        composerBar.classList.remove('is-restricted');
+    }
+    const input = document.getElementById('chat-input');
+    const plusBtn = document.getElementById('btn-plus-attach');
+    const emojiBtn = document.getElementById('btn-emoji');
+    const sendBtn = document.getElementById('btn-composer-action');
+
+    if (input) {
+        input.disabled = false;
+        input.placeholder = 'Type a message...';
+    }
+    if (plusBtn) plusBtn.disabled = false;
+    if (emojiBtn) emojiBtn.disabled = false;
+    if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.style.opacity = '1';
+    }
+
+    showChatAlert('🎉 Read-only restriction has ended. You can now chat.', 'success');
+
+    if (banner) {
+        banner.style.display = 'none';
+    }
+}
+
+async function checkActiveRestrictions() {
+    try {
+        const res = await apiRequest('/api/moderation/my-restrictions');
+        if (!res.ok) return;
+        const restrictions = await res.json();
+        if (!Array.isArray(restrictions)) return;
+
+        const now = Date.now();
+        const active = restrictions.find(r => {
+            const exp = new Date(r.expires_at).getTime();
+            return r.is_active && exp > now && (r.room_id === roomId || !r.room_id);
+        });
+
+        if (active) {
+            activateReadOnlyMode({
+                reason: active.reason,
+                expiresAt: active.expires_at
+            });
+        }
+    } catch (e) {
+        console.warn('Could not check active restrictions:', e);
+    }
+}
+
+/* =====================================================================
+   ROOM MENU & LIGHTBOX MODAL
+   ===================================================================== */
+function toggleRoomInfoMenu(e) {
+    if (e) e.stopPropagation();
+    const dropdown = document.getElementById('room-info-dropdown');
+    const isShown = dropdown.style.display === 'flex';
+    closeAllTrays();
+    if (!isShown) dropdown.style.display = 'flex';
+}
+
+function closeRoomInfoMenu() {
+    const dropdown = document.getElementById('room-info-dropdown');
+    if (dropdown) dropdown.style.display = 'none';
+}
+
+function openLightbox(url) {
+    const modal = document.getElementById('lightbox-modal');
+    const img = document.getElementById('lightbox-img');
+    img.src = url;
+    modal.style.display = 'flex';
+}
+
+function closeLightbox(e) {
+    if (e && e.target && e.target.id === 'lightbox-img') return;
+    const modal = document.getElementById('lightbox-modal');
+    modal.style.display = 'none';
+    document.getElementById('lightbox-img').src = '';
+}
+
+function closeAllTrays() {
+    const menu = document.getElementById('attachment-menu');
+    const emoji = document.getElementById('emoji-picker-tray');
+    const sticker = document.getElementById('sticker-picker-tray');
+    const roomDrop = document.getElementById('room-info-dropdown');
+    if (menu) menu.style.display = 'none';
+    if (emoji) emoji.style.display = 'none';
+    if (sticker) sticker.style.display = 'none';
+    if (roomDrop) roomDrop.style.display = 'none';
+    closeMessageContextMenu();
+    closeReactionPicker();
+}
+
+function showChatAlert(msg, type = 'danger') {
+    const alertEl = document.getElementById(type === 'success' ? 'room-success' : 'room-alert');
+    if (!alertEl) return;
+    alertEl.textContent = msg;
+    alertEl.style.display = 'block';
+    setTimeout(() => { alertEl.style.display = 'none'; }, 5000);
+}
+
+function hideChatAlert() {
+    document.getElementById('room-alert').style.display = 'none';
+    document.getElementById('room-success').style.display = 'none';
+}
+
+// Global click and escape handlers
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.composer-container') && !e.target.closest('.chat-header-right')) {
+        closeAllTrays();
+    }
+    if (!e.target.closest('.message-context-menu') && !e.target.closest('.btn-msg-more')) {
+        closeMessageContextMenu();
+    }
+    if (!e.target.closest('#floating-reaction-picker') && !e.target.closest('.btn-msg-react')) {
+        closeReactionPicker();
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeAllTrays();
+        closeLightbox();
+        closeReportModal();
+        closeModerationModal();
+        closePollDrawer();
+        closeReactionPicker();
+    }
+});
+
+/* WhatsApp Web Sidebar Loader */
+async function loadSidebarRooms() {
+    try {
+        const container = document.getElementById('details-sidebar-rooms');
+        if (!container) return;
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => fetchAndRenderSidebar(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+                () => {
+                    if (roomData) fetchAndRenderSidebar(roomData.center_latitude, roomData.center_longitude, 100);
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+            );
+        } else if (roomData) {
+            fetchAndRenderSidebar(roomData.center_latitude, roomData.center_longitude, 100);
+        }
+    } catch (e) {}
+}
+
+async function fetchAndRenderSidebar(lat, lng, acc) {
+    try {
+        const res = await apiRequest(`/api/rooms/nearby?lat=${lat}&lng=${lng}&accuracy=${acc}`);
+        if (!res.ok) return;
+        const rooms = await res.json();
+        const container = document.getElementById('details-sidebar-rooms');
+        if (!container) return;
+
+        if (!rooms.length) {
+            container.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--wa-text-secondary); font-size: 0.82rem;">No other zones nearby</div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        const categoryEmojis = {
+            'hackathon': '💻',
+            'workshop': '🛠️',
+            'conference': '🎙️',
+            'seminar': '🎓',
+            'campus_event': '🎉',
+            'general': '💬'
+        };
+
+        rooms.forEach(r => {
+            const a = document.createElement('a');
+            a.href = `/rooms/${r.id}`;
+            a.className = `wa-chat-item ${r.id === roomId ? 'active' : ''}`;
+            a.innerHTML = `
+                <div class="wa-chat-avatar">${categoryEmojis[r.category] || '📍'}</div>
+                <div class="wa-chat-info">
+                    <div class="wa-chat-top-row">
+                        <span class="wa-chat-title">${escapeHtml(r.name)}</span>
+                        <span class="wa-chat-time">📍 ${Math.round(r.distance_meters)}m</span>
+                    </div>
+                    <div class="wa-chat-sub-row">
+                        <span class="wa-chat-preview">${escapeHtml(r.description || 'Tap to join')}</span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(a);
+        });
+    } catch (e) {}
+}
+
+function filterDetailsSidebarRooms() {
+    const q = (document.getElementById('sidebar-search-input').value || '').toLowerCase().trim();
+    document.querySelectorAll('#details-sidebar-rooms .wa-chat-item').forEach(item => {
+        const txt = item.textContent.toLowerCase();
+        item.style.display = txt.includes(q) ? 'flex' : 'none';
+    });
+}
+
+function toggleSidebarDropdown(e) {
+    if (e) e.stopPropagation();
+    const drop = document.getElementById('room-sidebar-dropdown');
+    if (drop) drop.style.display = (drop.style.display === 'flex') ? 'none' : 'flex';
+}
+</script>
+{% endblock %}

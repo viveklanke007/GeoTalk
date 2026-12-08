@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Register — GeoTalk{% endblock %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 36px auto 48px auto; padding: 0 16px; width: 100%;">
+    <div class="card" style="padding: 36px 32px;">
+        <div style="text-align: center; margin-bottom: 28px;">
+            <div style="width: 64px; height: 64px; border-radius: var(--radius-md); background: var(--gt-brand-subtle); border: 1.5px solid var(--gt-brand-border); display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 16px auto;">
+                <svg width="34" height="34" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 2C9.37 2 4 7.37 4 14C4 18.25 6.2 21.98 9.5 24.16L8 29.5L14.2 27.43C14.79 27.56 15.39 27.63 16 27.63C22.63 27.63 28 22.26 28 15.63C28 8.1 22.63 2 16 2Z" fill="url(#gt-reg-logo-grad)"/>
+                    <circle cx="16" cy="14" r="5" fill="#FFFFFF"/>
+                    <circle cx="16" cy="14" r="2.2" fill="#22D3EE"/>
+                    <defs>
+                        <linearGradient id="gt-reg-logo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#635BFF" />
+                            <stop offset="100%" stop-color="#8B5CF6" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--gt-text-primary); margin-bottom: 6px; letter-spacing: -0.5px;">
+                Create Account
+            </h1>
+            <p style="font-size: 0.9rem; color: var(--gt-text-secondary); margin: 0; font-weight: 500;">
+                Set up your permanent identity on GeoTalk
+            </p>
+        </div>
+
+        <div id="register-alert" class="alert alert-danger"></div>
+
+        <form id="register-form">
+            <div class="form-group">
+                <label for="email" class="zt-form-label">Email Address</label>
+                <input type="email" id="email" class="form-control" placeholder="student@campus.edu" required autocomplete="email">
+            </div>
+
+            <div class="form-group">
+                <label for="password" class="zt-form-label">Password (min 8 characters)</label>
+                <input type="password" id="password" class="form-control" placeholder="••••••••" required minlength="8" autocomplete="new-password">
+            </div>
+
+            <div class="form-group">
+                <label for="username" class="zt-form-label">Public Username</label>
+                <input type="text" id="username" class="form-control" placeholder="alex_runner" required pattern="[a-zA-Z0-9_]{3,30}" autocomplete="username">
+                <small style="color: var(--gt-text-secondary); font-size: 0.74rem;">3–30 characters (letters, numbers, underscores). Permanent across all rooms.</small>
+            </div>
+
+            <div class="form-group">
+                <label class="zt-form-label">Select Profile Avatar</label>
+                <input type="hidden" id="selected-avatar" value="preset_1.png">
+                <div class="avatar-selector">
+                    <div class="avatar-option selected" onclick="selectAvatar('preset_1.png', this)">
+                        <div class="avatar-badge">🚀</div>
+                    </div>
+                    <div class="avatar-option" onclick="selectAvatar('preset_2.png', this)">
+                        <div class="avatar-badge">🦊</div>
+                    </div>
+                    <div class="avatar-option" onclick="selectAvatar('preset_3.png', this)">
+                        <div class="avatar-badge">⚡</div>
+                    </div>
+                    <div class="avatar-option" onclick="selectAvatar('preset_4.png', this)">
+                        <div class="avatar-badge">☕</div>
+                    </div>
+                    <div class="avatar-option" onclick="selectAvatar('preset_5.png', this)">
+                        <div class="avatar-badge">🎓</div>
+                    </div>
+                    <div class="avatar-option" onclick="selectAvatar('preset_6.png', this)">
+                        <div class="avatar-badge">🌌</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="bio" class="zt-form-label">About (Optional, max 500 chars)</label>
+                <textarea id="bio" class="form-control" rows="2" placeholder="Hey there! I am using GeoTalk." maxlength="500"></textarea>
+            </div>
+
+            <button type="submit" id="submit-btn" class="btn" style="width: 100%; margin-top: 14px; font-size: 1rem; padding: 12px; border-radius: var(--radius-md);">
+                Register Account
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 24px; font-size: 0.88rem; border-top: 1px solid var(--gt-border-subtle); padding-top: 18px;">
+            <span style="color: var(--gt-text-secondary); font-weight: 500;">Already have an account?</span>
+            <a href="/login" style="color: var(--gt-brand); text-decoration: none; font-weight: 700; margin-left: 4px;">Log In</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function selectAvatar(name, el) {
+    document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('selected-avatar').value = name;
+}
+
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('register-alert');
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Creating Account...';
+
+    const payload = {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+        username: document.getElementById('username').value.trim(),
+        avatar: document.getElementById('selected-avatar').value,
+        bio: document.getElementById('bio').value.trim() || null
+    };
+
+    try {
+        const res = await apiRequest('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            window.location.href = '/rooms';
+        } else {
+            const data = await res.json();
+            const errorMsg = data.detail || 'Registration failed';
+            showAlert('register-alert', errorMsg);
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Register Account';
+        }
+    } catch (err) {
+        showAlert('register-alert', 'Network or server error during registration.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Register Account';
+    }
+});
+</script>
+{% endblock %}

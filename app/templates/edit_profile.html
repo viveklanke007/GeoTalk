@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Profile — GeoTalk{% endblock %}
+
+{% block content %}
+<div style="max-width: 560px; margin: 32px auto 48px auto; padding: 0 16px;">
+    <div class="gt-discovery-hero" style="text-align: center; margin-bottom: 24px;">
+        <h1 class="gt-hero-title">Edit Profile</h1>
+        <p class="gt-hero-subtitle" style="margin: 0 auto;">Update your avatar, username, and bio for local discussion rooms.</p>
+    </div>
+
+    <div class="card" style="padding: 32px 28px;">
+        <div id="edit-alert" class="alert alert-danger"></div>
+        <div id="edit-success" class="alert alert-success"></div>
+
+        <!-- Profile Photo Edit Wrap -->
+        <div style="text-align: center; margin-bottom: 24px;">
+            <div style="position: relative; display: inline-block;">
+                <div id="current-avatar-preview" style="width: 100px; height: 100px; border-radius: 50%; background: var(--gt-brand-subtle); border: 2.5px solid var(--gt-brand-border); display: flex; align-items: center; justify-content: center; font-size: 2.8rem; overflow: hidden; cursor: pointer; box-shadow: var(--shadow-sm);" onclick="document.getElementById('avatar-file-input').click()" title="Click to upload custom picture">
+                    <span id="current-avatar-text">🚀</span>
+                </div>
+                <div style="position: absolute; bottom: 0; right: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--gt-brand); color: white; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; cursor: pointer; box-shadow: var(--shadow-sm); border: 2px solid var(--gt-bg-surface);" onclick="document.getElementById('avatar-file-input').click()" title="Upload photo">
+                    📷
+                </div>
+            </div>
+            <input type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="handleAvatarFileSelected(event)">
+            <p style="font-size: 0.78rem; color: var(--gt-text-secondary); margin-top: 10px;">
+                Click avatar to upload custom photo (JPEG, PNG, WebP max 5 MB).
+            </p>
+        </div>
+
+        <!-- Custom Avatar Cropper / Preview Box -->
+        <div id="crop-preview-container" style="display: none; background: var(--gt-bg-surface-subtle); border: 2px dashed var(--gt-brand-border); border-radius: var(--radius-md); padding: 18px; margin-bottom: 20px; text-align: center;">
+            <div style="font-size: 0.88rem; font-weight: 700; color: var(--gt-brand); margin-bottom: 8px;">Crop & Preview (256×256px)</div>
+            <canvas id="crop-canvas" width="256" height="256" style="border: 2px solid var(--gt-brand); border-radius: 50%; max-width: 120px; height: auto; box-shadow: var(--shadow-sm); display: block; margin: 0 auto 12px auto;"></canvas>
+            <div style="display: flex; justify-content: center; gap: 8px;">
+                <button type="button" id="upload-crop-btn" class="btn" onclick="confirmCustomAvatarUpload()" style="font-size: 0.82rem; padding: 6px 14px;">
+                    ✓ Confirm Avatar
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="cancelAvatarCrop()" style="font-size: 0.82rem; padding: 6px 14px;">
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <form id="edit-profile-form">
+            <div class="form-group">
+                <label for="username" class="zt-form-label">Public Username</label>
+                <input type="text" id="username" class="form-control" required pattern="[a-zA-Z0-9_]{3,30}" autocomplete="username">
+                <small style="color: var(--gt-text-secondary); font-size: 0.74rem;">3–30 characters (letters, numbers, underscores).</small>
+            </div>
+
+            <div class="form-group">
+                <label class="zt-form-label">Or Choose a Preset Avatar</label>
+                <input type="hidden" id="selected-avatar" value="preset_1.png">
+                <div class="avatar-selector">
+                    <div class="avatar-option" data-avatar="preset_1.png" onclick="selectAvatar('preset_1.png', this)">
+                        <div class="avatar-badge">🚀</div>
+                    </div>
+                    <div class="avatar-option" data-avatar="preset_2.png" onclick="selectAvatar('preset_2.png', this)">
+                        <div class="avatar-badge">🦊</div>
+                    </div>
+                    <div class="avatar-option" data-avatar="preset_3.png" onclick="selectAvatar('preset_3.png', this)">
+                        <div class="avatar-badge">⚡</div>
+                    </div>
+                    <div class="avatar-option" data-avatar="preset_4.png" onclick="selectAvatar('preset_4.png', this)">
+                        <div class="avatar-badge">☕</div>
+                    </div>
+                    <div class="avatar-option" data-avatar="preset_5.png" onclick="selectAvatar('preset_5.png', this)">
+                        <div class="avatar-badge">🎓</div>
+                    </div>
+                    <div class="avatar-option" data-avatar="preset_6.png" onclick="selectAvatar('preset_6.png', this)">
+                        <div class="avatar-badge">🌌</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="bio" class="zt-form-label">About</label>
+                <textarea id="bio" class="form-control" rows="3" maxlength="500" placeholder="Hey there! I am using GeoTalk."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: 24px;">
+                <button type="submit" id="save-btn" class="btn" style="flex: 1;">Save Changes</button>
+                <a href="/profile" class="btn btn-secondary" style="flex: 1; text-align: center;">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const avatarMap = {
+    "preset_1.png": "🚀",
+    "preset_2.png": "🦊",
+    "preset_3.png": "⚡",
+    "preset_4.png": "☕",
+    "preset_5.png": "🎓",
+    "preset_6.png": "🌌"
+};
+
+let currentAvatarValue = "preset_1.png";
+let pendingCropBlob = null;
+
+function selectAvatar(name, el) {
+    document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+    if (el) el.classList.add('selected');
+    document.getElementById('selected-avatar').value = name;
+    currentAvatarValue = name;
+
+    const preview = document.getElementById('current-avatar-preview');
+    preview.innerHTML = `<span id="current-avatar-text">${avatarMap[name] || "🚀"}</span>`;
+    cancelAvatarCrop();
+}
+
+async function loadProfileForEdit() {
+    try {
+        const res = await apiRequest('/api/profiles/me');
+        if (!res.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const profile = await res.json();
+        document.getElementById('username').value = profile.username;
+        document.getElementById('bio').value = profile.bio || '';
+        document.getElementById('selected-avatar').value = profile.avatar || 'preset_1.png';
+        currentAvatarValue = profile.avatar || 'preset_1.png';
+
+        const preview = document.getElementById('current-avatar-preview');
+        if (profile.avatar && profile.avatar.startsWith('custom_avatar_')) {
+            preview.innerHTML = `<img src="/api/profiles/avatars/${encodeURIComponent(profile.avatar)}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+        } else {
+            preview.innerHTML = `<span id="current-avatar-text">${avatarMap[profile.avatar] || "🚀"}</span>`;
+            const opt = document.querySelector(`.avatar-option[data-avatar="${profile.avatar}"]`);
+            if (opt) opt.classList.add('selected');
+        }
+    } catch (err) {
+        console.error('Load edit profile error:', err);
+        showAlert('edit-alert', 'Failed to load profile details.');
+    }
+}
+
+function handleAvatarFileSelected(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+        showAlert('edit-alert', 'Image is too large. Maximum size is 5 MB.');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const canvas = document.getElementById('crop-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 256, 256);
+
+            const minDim = Math.min(img.width, img.height);
+            const startX = (img.width - minDim) / 2;
+            const startY = (img.height - minDim) / 2;
+
+            ctx.drawImage(img, startX, startY, minDim, minDim, 0, 0, 256, 256);
+
+            canvas.toBlob((blob) => {
+                pendingCropBlob = blob;
+                document.getElementById('crop-preview-container').style.display = 'block';
+            }, 'image/jpeg', 0.9);
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function cancelAvatarCrop() {
+    pendingCropBlob = null;
+    document.getElementById('crop-preview-container').style.display = 'none';
+    document.getElementById('avatar-file-input').value = '';
+}
+
+async function confirmCustomAvatarUpload() {
+    if (!pendingCropBlob) return;
+    const btn = document.getElementById('upload-crop-btn');
+    btn.disabled = true;
+    btn.textContent = 'Uploading...';
+
+    const formData = new FormData();
+    formData.append('avatar_file', pendingCropBlob, 'custom_avatar.jpg');
+
+    try {
+        const res = await apiRequest('/api/profiles/avatars/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!res.ok) {
+            const err = await res.json();
+            showAlert('edit-alert', err.detail || 'Avatar upload failed.');
+            btn.disabled = false;
+            btn.textContent = '✓ Confirm Avatar';
+            return;
+        }
+
+        const data = await res.json();
+        currentAvatarValue = data.avatar_key;
+        document.getElementById('selected-avatar').value = currentAvatarValue;
+
+        const preview = document.getElementById('current-avatar-preview');
+        preview.innerHTML = `<img src="${data.url}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+
+        document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+        cancelAvatarCrop();
+        showAlert('edit-success', 'Custom avatar uploaded! Remember to save profile changes.', 'success');
+
+    } catch (err) {
+        console.error('Avatar upload error:', err);
+        showAlert('edit-alert', 'Network error during avatar upload.');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '✓ Confirm Avatar';
+    }
+}
+
+document.getElementById('edit-profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('edit-alert');
+    hideAlert('edit-success');
+
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    const payload = {
+        username: document.getElementById('username').value.trim(),
+        avatar: document.getElementById('selected-avatar').value,
+        bio: document.getElementById('bio').value.trim() || null
+    };
+
+    try {
+        const res = await apiRequest('/api/profiles/me', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            showAlert('edit-success', 'Profile updated successfully!', 'success');
+            setTimeout(() => {
+                window.location.href = '/profile';
+            }, 1000);
+        } else {
+            const data = await res.json();
+            showAlert('edit-alert', data.detail || 'Failed to update profile.');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Changes';
+        }
+    } catch (err) {
+        console.error('Save error:', err);
+        showAlert('edit-alert', 'Network or server error updating profile.');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadProfileForEdit();
+});
+</script>
+{% endblock %}

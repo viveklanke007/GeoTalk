@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Log In — GeoTalk{% endblock %}
+
+{% block content %}
+<div style="max-width: 440px; margin: 48px auto; padding: 0 16px; width: 100%;">
+    <div class="card" style="padding: 36px 32px;">
+        <div style="text-align: center; margin-bottom: 28px;">
+            <div style="width: 64px; height: 64px; border-radius: var(--radius-md); background: var(--gt-brand-subtle); border: 1.5px solid var(--gt-brand-border); display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 16px auto;">
+                <svg width="34" height="34" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 2C9.37 2 4 7.37 4 14C4 18.25 6.2 21.98 9.5 24.16L8 29.5L14.2 27.43C14.79 27.56 15.39 27.63 16 27.63C22.63 27.63 28 22.26 28 15.63C28 8.1 22.63 2 16 2Z" fill="url(#gt-login-logo-grad)"/>
+                    <circle cx="16" cy="14" r="5" fill="#FFFFFF"/>
+                    <circle cx="16" cy="14" r="2.2" fill="#22D3EE"/>
+                    <defs>
+                        <linearGradient id="gt-login-logo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#635BFF" />
+                            <stop offset="100%" stop-color="#8B5CF6" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--gt-text-primary); margin-bottom: 6px; letter-spacing: -0.5px;">
+                Welcome Back
+            </h1>
+            <p style="font-size: 0.9rem; color: var(--gt-text-secondary); margin: 0; font-weight: 500;">
+                Log in to discover and join your local discussion rooms
+            </p>
+        </div>
+
+        <div id="login-alert" class="alert alert-danger"></div>
+
+        <form id="login-form">
+            <div class="form-group">
+                <label for="email" class="zt-form-label">Email Address</label>
+                <input type="email" id="email" class="form-control" placeholder="name@campus.edu" required autocomplete="email">
+            </div>
+
+            <div class="form-group">
+                <label for="password" class="zt-form-label">Password</label>
+                <input type="password" id="password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" id="submit-btn" class="btn" style="width: 100%; margin-top: 14px; font-size: 1rem; padding: 12px; border-radius: var(--radius-md);">
+                Log In
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 24px; font-size: 0.88rem; border-top: 1px solid var(--gt-border-subtle); padding-top: 18px;">
+            <span style="color: var(--gt-text-secondary); font-weight: 500;">Don't have an account?</span>
+            <a href="/register" style="color: var(--gt-brand); text-decoration: none; font-weight: 700; margin-left: 4px;">Register here</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('login-alert');
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Logging In...';
+
+    const payload = {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+    };
+
+    try {
+        const res = await apiRequest('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            window.location.href = '/rooms';
+        } else {
+            const data = await res.json();
+            const errorMsg = data.detail || 'Login failed';
+            showAlert('login-alert', errorMsg);
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Log In';
+        }
+    } catch (err) {
+        showAlert('login-alert', 'Network or server error during login.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Log In';
+    }
+});
+</script>
+{% endblock %}

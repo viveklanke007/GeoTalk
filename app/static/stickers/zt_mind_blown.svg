@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <circle cx="60" cy="60" r="54" fill="#0f172a" stroke="#eab308" stroke-width="4"/>
+  <!-- Head -->
+  <circle cx="60" cy="70" r="22" fill="#fbbf24"/>
+  <!-- Eyes wide -->
+  <circle cx="52" cy="68" r="5" fill="#0f172a"/>
+  <circle cx="68" cy="68" r="5" fill="#0f172a"/>
+  <circle cx="53" cy="66" r="2" fill="#ffffff"/>
+  <circle cx="69" cy="66" r="2" fill="#ffffff"/>
+  <!-- Open mouth -->
+  <ellipse cx="60" cy="82" rx="6" ry="7" fill="#0f172a"/>
+  <!-- Mushroom/Explosion cloud -->
+  <path d="M42 48c-6-1-10-6-8-12 2-7 10-9 14-6 3-8 12-10 18-5 5-4 14-2 16 5 5-2 12 1 12 8 0 7-6 10-12 10H42z" fill="#f97316"/>
+  <text x="60" y="108" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#fbbf24">MIND BLOWN</text>
+</svg>
